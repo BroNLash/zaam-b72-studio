@@ -1,0 +1,724 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+function rBox(w, h, d, mat, rad = 0.015, cast = true) {
+  const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), mat);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  return m;
+}
+
+function sBox(minX, maxX, minY, maxY, minZ, maxZ, mat, cast = true) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(maxX - minX, maxY - minY, maxZ - minZ), mat);
+  m.position.set((minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5);
+  m.castShadow = cast;
+  m.receiveShadow = true;
+  return m;
+}
+
+export const SOFA_SWATCHES = [
+  { id: 'boucle_cream', name: 'Warm Bouclé Crème', hex: '#DCD5C7' },
+  { id: 'oatmeal_linen', name: 'Haver Linnen', hex: '#C2B7A4' },
+  { id: 'olive_sage', name: 'Olijf & Salie', hex: '#6B7763' },
+  { id: 'cognac', name: 'Cognac Leer-look', hex: '#965D3C' },
+  { id: 'charcoal_wool', name: 'Antraciet Wol', hex: '#43464B' },
+  { id: 'terracotta_velvet', name: 'Terracotta Velours', hex: '#A35C48' },
+];
+
+export const CLOSET_FINISHES = [
+  { id: 'white_lion', name: 'Mat Wit (EBC White Lion)', hex: '#F3F3EF' },
+  { id: 'kristalgrijs', name: 'Kristalgrijs (Bruynzeel match)', hex: '#DCDEDC' },
+  { id: 'natural_oak', name: 'Naturel Eiken Fineer', type: 'oak' },
+  { id: 'nebraska_eiken', name: 'Nebraska Eiken (Badkamer match)', type: 'nebraska' },
+  { id: 'smoked_walnut', name: 'Gerookt Notenhout', type: 'walnut' },
+];
+
+/**
+ * Build Apartment B72 Interactive Closet, Living/Bedroom Furniture, Curtains, Surround Speakers & Clearance Checker
+ * Pre-seeded to Brendan's exact 2025-06-26 as-built electrical & surround-sound layout!
+ */
+export function buildFurnitureAndClosets(mats) {
+  const root = new THREE.Group();
+  root.name = 'B72_Furniture_And_Closets';
+
+  const interactives = [];
+  const movableItems = new Map();
+
+  // State for dynamic configurator controls
+  const state = {
+    sofaHex: '#DCD5C7',
+    sofaStyle: 'straight_180', // 'straight_180' | 'chaise_180'
+    tvInches: 65,              // 55 | 65 | 75
+    showSurroundSpeakers: true,
+    showDiningTable: false,
+    showCurtains: true,
+    curtainClosed: false,
+    closetHeightCm: 255,       // 236 (standard PAX) | 255 (ceiling-fitted maatwerk)
+    closetFinish: 'white_lion',
+    closetDoorType: 'hinged',  // 'hinged' | 'sliding_mirror'
+    closetOpen: false,
+    bedWidthCm: 160,           // 160 | 180
+    showBedroomDesk: true,
+    showBalconySet: true,
+  };
+
+  // =========================================================================
+  // 1. LIVING ROOM: 180 cm SOFA BETWEEN 1250+vl SURROUND SPEAKERS (z = 2.65..4.45)
+  // =========================================================================
+  const sofaMat = mats.createUpholsteryMaterial(state.sofaHex, 0.88);
+  const cushionAccentMat = mats.createUpholsteryMaterial('#7F8A78', 0.85);
+  const sofaGroup = new THREE.Group();
+  // East wall inner face is x = 4.600; sofa depth 0.92 m -> center at x = 4.11, z = 3.550 (exact midpoint of 2.650 & 4.450!)
+  sofaGroup.position.set(4.11, 0, 3.550);
+  root.add(sofaGroup);
+
+  function rebuildSofa() {
+    while (sofaGroup.children.length) sofaGroup.remove(sofaGroup.children[0]);
+    sofaMat.color.set(state.sofaHex);
+    const L = 1.800; // Brendan's exact 180 cm sofa length!
+    const D = 0.920;
+
+    // Matte black slim legs
+    for (const [lx, lz] of [[-0.36, -0.82], [0.36, -0.82], [-0.36, 0.82], [0.36, 0.82]]) {
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.011, 0.13, 10), mats.matteBlackMetal);
+      leg.position.set(lx, 0.065, lz);
+      sofaGroup.add(leg);
+    }
+    // Base deck (facing -X toward West TV wall!)
+    const base = rBox(D, 0.16, L, sofaMat, 0.03);
+    base.position.set(0, 0.20, 0);
+    sofaGroup.add(base);
+    // Backrest along +X (East wall side)
+    const back = rBox(0.20, 0.48, L, sofaMat, 0.045);
+    back.position.set(D * 0.5 - 0.10, 0.50, 0);
+    sofaGroup.add(back);
+    // Left & Right sculpted armrests
+    for (const sz of [-1, 1]) {
+      const arm = rBox(D - 0.04, 0.34, 0.16, sofaMat, 0.04);
+      arm.position.set(-0.01, 0.43, sz * (L * 0.5 - 0.08));
+      sofaGroup.add(arm);
+    }
+    // 2 plush 74 cm seat cushions + 2 back cushions + 2 throw pillows
+    for (const sz of [-0.37, 0.37]) {
+      const isChaise = state.sofaStyle === 'chaise_180' && sz > 0;
+      const seatD = isChaise ? D + 0.52 : D - 0.22;
+      const seatX = isChaise ? -0.35 : -0.09;
+      if (isChaise) {
+        const chBase = rBox(0.54, 0.16, 0.74, sofaMat, 0.03);
+        chBase.position.set(-D * 0.5 - 0.25, 0.20, sz);
+        sofaGroup.add(chBase);
+      }
+      const seat = rBox(seatD, 0.14, 0.73, sofaMat, 0.038);
+      seat.position.set(seatX, 0.34, sz);
+      sofaGroup.add(seat);
+
+      const bCush = rBox(0.16, 0.36, 0.72, sofaMat, 0.05);
+      bCush.position.set(D * 0.5 - 0.24, 0.56, sz);
+      bCush.rotation.z = 0.10;
+      sofaGroup.add(bCush);
+    }
+    const throwP = rBox(0.11, 0.32, 0.34, cushionAccentMat, 0.05);
+    throwP.position.set(0.10, 0.52, -0.56);
+    throwP.rotation.y = 0.28;
+    sofaGroup.add(throwP);
+
+    sofaGroup.traverse((c) => {
+      if (c.isMesh) {
+        c.userData = {
+          interactiveType: 'furniture',
+          itemId: 'sofa_180',
+          label: 'Bank 180 cm (exact tussen 1250+vl surround-aansluitingen op 20 cm & 200 cm)',
+        };
+      }
+    });
+  }
+  rebuildSofa();
+  movableItems.set('sofa_180', {
+    id: 'sofa_180',
+    label: 'Bank (180 cm)',
+    group: sofaGroup,
+    halfW: 0.46,
+    halfD: 0.90,
+    maxY: 0.78,
+    room: 'woonkamer_keuken',
+  });
+
+  // Wall-mounted Rear Surround Speakers at exact 2025-06-26 coordinates (z = 2.650 & z = 4.450, y = 1.250 m on East wall!)
+  const surroundGroup = new THREE.Group();
+  for (const [sz, tag] of [[2.650, 'Noord (200 cm)'], [4.450, 'Zuid (20 cm)']]) {
+    const spk = rBox(0.13, 0.21, 0.12, mats.matteBlackMetal, 0.018);
+    spk.position.set(4.525, 1.250, sz);
+    spk.rotation.y = sz < 3.5 ? -0.25 : 0.25; // angled slightly inward toward 180 cm sofa!
+    spk.userData = { interactiveType: 'info', label: `Surround speaker ${tag} op 1250+vl loze leiding` };
+    surroundGroup.add(spk);
+    interactives.push(spk);
+  }
+  root.add(surroundGroup);
+
+  // =========================================================================
+  // 2. LIVING ROOM WEST WALL: WALL-MOUNTED OLED TV (z = 3.700 = 950 mm from South!) + MEDIA CONSOLE
+  // =========================================================================
+  const tvHubGroup = new THREE.Group();
+  tvHubGroup.position.set(0.22, 0, 3.68); // Centered directly over the 950 mm (z=3.70) HDMI wall duct!
+  root.add(tvHubGroup);
+
+  function rebuildTvAndConsole() {
+    while (tvHubGroup.children.length) tvHubGroup.remove(tvHubGroup.children[0]);
+    // Floating / low Natural Oak Media Console (1.80 m long x 0.40 m deep x 0.36 m high, y = 0.16..0.46)
+    const consoleBody = rBox(0.40, 0.30, 1.82, mats.naturalOak, 0.008);
+    consoleBody.position.set(0.0, 0.31, 0);
+    tvHubGroup.add(consoleBody);
+    // Soundbar resting on console below TV
+    const soundbar = rBox(0.09, 0.055, 0.98, mats.matteBlackMetal, 0.012);
+    soundbar.position.set(-0.04, 0.49, 0.02);
+    tvHubGroup.add(soundbar);
+
+    // Wall-mounted OLED TV (55" = 1.23x0.71m, 65" = 1.45x0.83m, 75" = 1.67x0.96m) centered on 900+vl HDMI duct!
+    const dims = state.tvInches === 55 ? [1.23, 0.71] : state.tvInches === 75 ? [1.67, 0.96] : [1.45, 0.83];
+    const bezel = rBox(0.028, dims[1], dims[0], mats.matteBlackMetal, 0.004);
+    bezel.position.set(-0.19, 1.12, 0.02);
+    tvHubGroup.add(bezel);
+
+    const screenMat = new THREE.MeshPhysicalMaterial({
+      color: 0x0d131a,
+      emissive: 0x162432,
+      emissiveIntensity: 0.25,
+      roughness: 0.07,
+      clearcoat: 0.95,
+    });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(dims[0] - 0.025, dims[1] - 0.025), screenMat);
+    scr.rotation.y = Math.PI / 2;
+    scr.position.set(-0.174, 1.12, 0.02);
+    tvHubGroup.add(scr);
+
+    tvHubGroup.traverse((c) => {
+      if (c.isMesh) {
+        c.userData = {
+          interactiveType: 'furniture',
+          itemId: 'tv_console',
+          label: `${state.tvInches}" OLED TV + Zwevend Eiken TV-meubel (op 95 cm / 900+vl HDMI-kabelgoot)`,
+        };
+      }
+    });
+  }
+  rebuildTvAndConsole();
+  movableItems.set('tv_console', {
+    id: 'tv_console',
+    label: 'TV & Meubel',
+    group: tvHubGroup,
+    halfW: 0.22,
+    halfD: 0.91,
+    maxY: 0.50,
+    room: 'woonkamer_keuken',
+  });
+
+  // =========================================================================
+  // 3. RUG, COFFEE TABLE, OPTIONAL DINING TABLE, PLANT & BALCONY BISTRO SET
+  // =========================================================================
+  // Textured Warm Wool Area Rug under living lounge
+  const rugMat = mats.createUpholsteryMaterial('#E4DFD5', 0.95);
+  const rug = rBox(2.35, 0.014, 2.25, rugMat, 0.005, false);
+  rug.position.set(2.85, 0.007, 3.55);
+  root.add(rug);
+
+  // Organic Round Oak Coffee Table (x = 2.88, z = 3.55)
+  const coffeeGroup = new THREE.Group();
+  coffeeGroup.position.set(2.88, 0, 3.55);
+  const cTop = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.028, 32), mats.naturalOak);
+  cTop.position.y = 0.36;
+  cTop.castShadow = true;
+  cTop.receiveShadow = true;
+  coffeeGroup.add(cTop);
+  const cPed = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.35, 24), mats.naturalOak);
+  cPed.position.y = 0.175;
+  cPed.castShadow = true;
+  coffeeGroup.add(cPed);
+  coffeeGroup.traverse((c) => {
+    if (c.isMesh) c.userData = { interactiveType: 'furniture', itemId: 'coffee_table', label: 'Salontafel Eiken Ø84 cm' };
+  });
+  root.add(coffeeGroup);
+  movableItems.set('coffee_table', {
+    id: 'coffee_table',
+    label: 'Salontafel Ø84',
+    group: coffeeGroup,
+    halfW: 0.42,
+    halfD: 0.42,
+    maxY: 0.38,
+    room: 'woonkamer_keuken',
+  });
+
+  // Optional Compact Round Dining Table (Ø95 cm + 2 chairs) so Brendan can test if a table also fits beside the island!
+  const diningGroup = new THREE.Group();
+  diningGroup.position.set(3.55, 0, 1.85);
+  diningGroup.visible = state.showDiningTable;
+  const dTop = new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.028, 32), mats.naturalOak);
+  dTop.position.y = 0.75;
+  dTop.castShadow = true;
+  diningGroup.add(dTop);
+  const dLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.24, 0.74, 24), mats.matteBlackMetal);
+  dLeg.position.y = 0.37;
+  diningGroup.add(dLeg);
+  for (const cz of [-0.56, 0.56]) {
+    const chSeat = rBox(0.44, 0.045, 0.42, cushionAccentMat, 0.015);
+    chSeat.position.set(0, 0.45, cz);
+    diningGroup.add(chSeat);
+    const chBack = rBox(0.42, 0.34, 0.04, cushionAccentMat, 0.015);
+    chBack.position.set(0, 0.64, cz + (cz > 0 ? 0.19 : -0.19));
+    diningGroup.add(chBack);
+    for (const [lx, lz] of [[-0.17, -0.16], [0.17, -0.16], [-0.17, 0.16], [0.17, 0.16]]) {
+      const l = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.45, 8), mats.matteBlackMetal);
+      l.position.set(lx, 0.225, cz + lz);
+      diningGroup.add(l);
+    }
+  }
+  diningGroup.traverse((c) => {
+    if (c.isMesh) c.userData = { interactiveType: 'furniture', itemId: 'dining_table', label: 'Compacte ronde eettafel Ø95 cm + 2 stoelen' };
+  });
+  root.add(diningGroup);
+  movableItems.set('dining_table', {
+    id: 'dining_table',
+    label: 'Ronde Eettafel Ø95',
+    group: diningGroup,
+    halfW: 0.48,
+    halfD: 0.68,
+    maxY: 0.78,
+    room: 'woonkamer_keuken',
+  });
+
+  // Indoor Ceramic Planter + Olive Tree in SW corner near Balcony glass (x = 0.62, z = 4.32)
+  const plantGroup = new THREE.Group();
+  plantGroup.position.set(0.62, 0, 4.30);
+  const potMat = new THREE.MeshStandardMaterial({ color: 0xd5cfc4, roughness: 0.85 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c7552, roughness: 0.78 });
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.38, 20), potMat);
+  pot.position.y = 0.19;
+  pot.castShadow = true;
+  plantGroup.add(pot);
+  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1.05, 10), mats.smokedWalnut);
+  stem.position.y = 0.75;
+  plantGroup.add(stem);
+  for (const [ox, oy, oz, r] of [[0, 1.32, 0, 0.28], [-0.14, 1.18, 0.10, 0.21], [0.15, 1.22, -0.08, 0.22]]) {
+    const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
+    foliage.position.set(ox, oy, oz);
+    foliage.castShadow = true;
+    plantGroup.add(foliage);
+  }
+  root.add(plantGroup);
+
+  // Balcony Outdoor Bistro Lounge Set (x = 2.55, z = 6.05)
+  const balconySetGroup = new THREE.Group();
+  const bTable = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.02, 24), mats.matteBlackMetal);
+  bTable.position.set(2.35, 0.56, 6.10);
+  balconySetGroup.add(bTable);
+  const bPed = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.18, 0.56, 16), mats.matteBlackMetal);
+  bPed.position.set(2.35, 0.28, 6.10);
+  balconySetGroup.add(bPed);
+  for (const [cx, rotY] of [[1.68, 0.45], [2.98, -0.45]]) {
+    const ch = new THREE.Group();
+    ch.position.set(cx, 0, 6.12);
+    ch.rotation.y = rotY;
+    const st = rBox(0.52, 0.06, 0.50, cushionAccentMat, 0.02);
+    st.position.y = 0.38;
+    ch.add(st);
+    const bk = rBox(0.50, 0.38, 0.06, cushionAccentMat, 0.02);
+    bk.position.set(0, 0.58, 0.22);
+    bk.rotation.x = -0.22;
+    ch.add(bk);
+    for (const [lx, lz] of [[-0.22, -0.20], [0.22, -0.20], [-0.22, 0.20], [0.22, 0.20]]) {
+      const lg = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.38, 8), mats.matteBlackMetal);
+      lg.position.set(lx, 0.19, lz);
+      ch.add(lg);
+    }
+    balconySetGroup.add(ch);
+  }
+  root.add(balconySetGroup);
+
+  // =========================================================================
+  // 4. BEDROOM: CONFIGURABLE NORTH-WALL WARDROBE CLOSET (~190 x 60 x 236/255 cm)
+  // =========================================================================
+  const closetGroup = new THREE.Group();
+  // Niche on Bedroom North wall: x = 5.68 .. 7.56 (1.88 m wide), z = 0.505 .. 1.105 (0.60 m deep)
+  closetGroup.position.set(6.62, 0, 0.805);
+  root.add(closetGroup);
+
+  function getClosetMaterial() {
+    switch (state.closetFinish) {
+      case 'kristalgrijs': return mats.bruynzeelKristalgrijs;
+      case 'natural_oak': return mats.naturalOak;
+      case 'nebraska_eiken': return mats.nebraskaEiken;
+      case 'smoked_walnut': return mats.smokedWalnut;
+      default: return mats.doorWhiteLion;
+    }
+  }
+
+  function rebuildCloset() {
+    while (closetGroup.children.length) closetGroup.remove(closetGroup.children[0]);
+    const W = 1.880;
+    const D = 0.600;
+    const cH = state.closetHeightCm / 100; // 2.36 or 2.55 m
+    const cMat = getClosetMaterial();
+    const interiorMat = mats.naturalOak;
+
+    // Carcass shell (top, bottom, sides, back, center divider) so opening doors shows rich PAX interior!
+    closetGroup.add(sBox(-W * 0.5, W * 0.5, 0, 0.07, -D * 0.5, D * 0.5 - 0.02, cMat)); // Plinth
+    closetGroup.add(sBox(-W * 0.5, -W * 0.5 + 0.018, 0.07, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
+    closetGroup.add(sBox(W * 0.5 - 0.018, W * 0.5, 0.07, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
+    closetGroup.add(sBox(-W * 0.5, W * 0.5, cH - 0.018, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
+    closetGroup.add(sBox(-W * 0.5 + 0.018, W * 0.5 - 0.018, 0.07, cH - 0.018, -D * 0.5, -D * 0.5 + 0.012, interiorMat));
+    closetGroup.add(sBox(-0.009, 0.009, 0.07, cH - 0.018, -D * 0.5, D * 0.5 - 0.03, interiorMat));
+
+    // Left bay: hanging coat rail + 4 hung jackets/shirts + top shelf
+    closetGroup.add(sBox(-W * 0.5 + 0.018, -0.009, 1.92, 1.938, -D * 0.5, D * 0.5 - 0.04, interiorMat));
+    const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, W * 0.5 - 0.03, 12), mats.rvsBrushed);
+    rail.rotation.z = Math.PI / 2;
+    rail.position.set(-W * 0.25, 1.82, 0);
+    closetGroup.add(rail);
+    const shirtColors = ['#D8D5CE', '#5E6E78', '#8D9687', '#383C42'];
+    for (let i = 0; i < 4; i++) {
+      const garment = rBox(0.09, 0.78, 0.42, mats.createUpholsteryMaterial(shirtColors[i]), 0.02);
+      garment.position.set(-0.74 + i * 0.17, 1.38, 0);
+      closetGroup.add(garment);
+    }
+
+    // Right bay: 5 shelves + 2 bottom drawers + warm interior closet LED when open!
+    for (const sy of [0.42, 0.78, 1.14, 1.50, 1.92]) {
+      closetGroup.add(sBox(0.009, W * 0.5 - 0.018, sy, sy + 0.018, -D * 0.5, D * 0.5 - 0.04, interiorMat));
+    }
+    if (state.closetOpen) {
+      const clLight = new THREE.PointLight(0xffe2b0, 0.65, 2.2, 2.0);
+      clLight.position.set(0, cH - 0.12, 0.15);
+      closetGroup.add(clLight);
+    }
+
+    // Closet Doors (4 Hinged Doors OR 2 Sliding + Mirror Doors)
+    const mirrorSurfaceMat = new THREE.MeshPhysicalMaterial({
+      color: 0xe6ecee,
+      metalness: 0.96,
+      roughness: 0.04,
+      clearcoat: 1.0,
+    });
+
+    if (state.closetDoorType === 'sliding_mirror') {
+      const leafW = W * 0.5 + 0.01;
+      const slideOffset = state.closetOpen ? leafW * 0.78 : 0;
+      const leftDoor = rBox(leafW, cH - 0.075, 0.022, cMat, 0.002);
+      leftDoor.position.set(-W * 0.25 + slideOffset, 0.07 + (cH - 0.075) * 0.5, D * 0.5 - 0.012);
+      closetGroup.add(leftDoor);
+
+      const rightDoor = rBox(leafW, cH - 0.075, 0.022, mirrorSurfaceMat, 0.002);
+      rightDoor.position.set(W * 0.25, 0.07 + (cH - 0.075) * 0.5, D * 0.5 + 0.012);
+      closetGroup.add(rightDoor);
+    } else {
+      // 4 Hinged Doors (47 cm each) with long sleek vertical matte-black / brushed RVS pulls
+      const doorW = W / 4;
+      for (let i = 0; i < 4; i++) {
+        const hingeLeft = i % 2 === 0;
+        const hx = -W * 0.5 + i * doorW + (hingeLeft ? 0.002 : doorW - 0.002);
+        const piv = new THREE.Group();
+        piv.position.set(hx, 0.07, D * 0.5 - 0.01);
+        if (state.closetOpen) {
+          piv.rotation.y = hingeLeft ? -Math.PI * 0.52 : Math.PI * 0.52;
+        }
+        const leaf = rBox(doorW - 0.004, cH - 0.074, 0.020, cMat, 0.002);
+        leaf.position.set(hingeLeft ? doorW * 0.5 : -doorW * 0.5, (cH - 0.074) * 0.5, 0);
+        piv.add(leaf);
+
+        const pull = sBox(-0.006, 0.006, 0.72, 1.32, 0.012, 0.028, mats.matteBlackMetal);
+        pull.position.x = hingeLeft ? doorW - 0.038 : -doorW + 0.038;
+        piv.add(pull);
+        closetGroup.add(piv);
+      }
+    }
+
+    closetGroup.traverse((c) => {
+      if (c.isMesh) {
+        c.userData = {
+          interactiveType: 'closet',
+          label: `Kledingkast 188×60×${state.closetHeightCm} cm — Klik of [E] om deuren te openen/sluiten`,
+        };
+      }
+    });
+  }
+  rebuildCloset();
+  movableItems.set('bedroom_closet', {
+    id: 'bedroom_closet',
+    label: 'Kledingkast (188×60 cm)',
+    group: closetGroup,
+    halfW: 0.94,
+    halfD: 0.30,
+    maxY: 2.55,
+    room: 'slaapkamer',
+  });
+
+  // =========================================================================
+  // 5. BEDROOM: DOUBLE BED (160/180 x 200 cm) ALIGNED TO 2200 mm EAST OUTLETS!
+  //    East outlets at z = 1.950 & z = 4.150 -> Bed centered at z = 3.050!
+  // =========================================================================
+  const bedGroup = new THREE.Group();
+  // Headboard against East party wall x = 7.580 -> center x = 6.50, z = 3.050
+  bedGroup.position.set(6.50, 0, 3.050);
+  root.add(bedGroup);
+
+  function rebuildBed() {
+    while (bedGroup.children.length) bedGroup.remove(bedGroup.children[0]);
+    const bW = state.bedWidthCm / 100; // 1.60 or 1.80 m (along Z axis!)
+    const bL = 2.10;                   // along X axis (headboard at +X = 1.05 -> x = 7.55)
+    const frameMat = mats.createUpholsteryMaterial('#B4ABA0', 0.9);
+    const sheetMat = mats.createUpholsteryMaterial('#F5F4F0', 0.92);
+    const throwMat = mats.createUpholsteryMaterial('#7F897B', 0.88);
+
+    // Upholstered bed frame + headboard against East wall
+    const frame = rBox(bL, 0.28, bW + 0.08, frameMat, 0.025);
+    frame.position.set(0, 0.18, 0);
+    bedGroup.add(frame);
+
+    const headboard = rBox(0.11, 1.06, bW + 0.12, frameMat, 0.03);
+    headboard.position.set(bL * 0.5 - 0.04, 0.54, 0);
+    bedGroup.add(headboard);
+
+    // Mattress + duvet + end throw + 4 pillows
+    const mattress = rBox(2.00, 0.22, bW, sheetMat, 0.04);
+    mattress.position.set(-0.02, 0.40, 0);
+    bedGroup.add(mattress);
+
+    const duvet = rBox(1.48, 0.08, bW + 0.04, sheetMat, 0.035);
+    duvet.position.set(-0.26, 0.51, 0);
+    bedGroup.add(duvet);
+
+    const blanket = rBox(0.58, 0.09, bW + 0.06, throwMat, 0.03);
+    blanket.position.set(-0.72, 0.515, 0);
+    bedGroup.add(blanket);
+
+    for (const pz of [-bW * 0.25, bW * 0.25]) {
+      const pil = rBox(0.36, 0.14, 0.62, sheetMat, 0.05);
+      pil.position.set(0.74, 0.56, pz);
+      pil.rotation.z = -0.18;
+      bedGroup.add(pil);
+    }
+
+    // 2 Floating Natural Oak Nightstands + Warm Bedside Lamps right over the z = 1.95 & z = 4.15 outlets!
+    for (const side of [-1, 1]) {
+      const nz = side * (bW * 0.5 + 0.28);
+      const ns = rBox(0.38, 0.18, 0.44, mats.naturalOak, 0.01);
+      ns.position.set(bL * 0.5 - 0.22, 0.44, nz);
+      bedGroup.add(ns);
+
+      const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 16), mats.brushedBrass);
+      lampBase.position.set(bL * 0.5 - 0.22, 0.60, nz);
+      bedGroup.add(lampBase);
+      const shadeMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, emissive: 0xffcf88, emissiveIntensity: 0.45, roughness: 0.8 });
+      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.16, 20), shadeMat);
+      shade.position.set(bL * 0.5 - 0.22, 0.74, nz);
+      bedGroup.add(shade);
+    }
+
+    bedGroup.traverse((c) => {
+      if (c.isMesh) {
+        c.userData = {
+          interactiveType: 'furniture',
+          itemId: 'bedroom_bed',
+          label: `Tweepersoonsbed ${state.bedWidthCm}×200 cm + 2 nachtkastjes (tussen 220 cm WCD's)`,
+        };
+      }
+    });
+  }
+  rebuildBed();
+  movableItems.set('bedroom_bed', {
+    id: 'bedroom_bed',
+    label: 'Bed + Nachtkastjes',
+    group: bedGroup,
+    halfW: 1.05,
+    halfD: 0.88,
+    maxY: 0.95,
+    room: 'slaapkamer',
+  });
+
+  // Optional West-Wall Compact Desk / Dresser at the 2x Cat-6 Media Hub (x = 4.98, z = 3.35)
+  const deskGroup = new THREE.Group();
+  deskGroup.position.set(4.96, 0, 3.35);
+  const deskTop = rBox(0.46, 0.03, 1.15, mats.naturalOak, 0.006);
+  deskTop.position.y = 0.75;
+  deskGroup.add(deskTop);
+  for (const dz of [-0.52, 0.52]) {
+    deskGroup.add(sBox(-0.21, 0.21, 0, 0.74, dz - 0.015, dz + 0.015, mats.matteBlackMetal));
+  }
+  deskGroup.traverse((c) => {
+    if (c.isMesh) c.userData = { interactiveType: 'furniture', itemId: 'bedroom_desk', label: 'Slaapkamer bureau / kaptafel bij 2x Cat-6 aansluiting' };
+  });
+  root.add(deskGroup);
+  movableItems.set('bedroom_desk', {
+    id: 'bedroom_desk',
+    label: 'Slaapkamer Bureau/Dressoir',
+    group: deskGroup,
+    halfW: 0.24,
+    halfD: 0.58,
+    maxY: 0.76,
+    room: 'slaapkamer',
+  });
+
+  // =========================================================================
+  // 6. FLOOR-TO-CEILING WAVE SHEER CURTAINS (INBETWEENS) ON SOUTH WINDOWS
+  // =========================================================================
+  const curtainGroup = new THREE.Group();
+  const sheerMat = new THREE.MeshPhysicalMaterial({
+    color: 0xf5f2ea,
+    transparent: true,
+    opacity: 0.58,
+    roughness: 0.88,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+  });
+  root.add(curtainGroup);
+
+  function rebuildCurtains() {
+    while (curtainGroup.children.length) curtainGroup.remove(curtainGroup.children[0]);
+    if (!state.showCurtains) return;
+
+    const buildWavePanel = (xStart, xEnd, zPos) => {
+      // Ceiling track
+      curtainGroup.add(sBox(xStart - 0.12, xEnd + 0.12, 2.585, 2.598, zPos - 0.02, zPos + 0.02, mats.plinthRal9010, false));
+      const spans = state.curtainClosed
+        ? [[xStart - 0.08, (xStart + xEnd) * 0.5], [(xStart + xEnd) * 0.5, xEnd + 0.08]]
+        : [[xStart - 0.15, xStart + 0.26], [xEnd - 0.26, xEnd + 0.15]];
+
+      for (const [xa, xb] of spans) {
+        const w = xb - xa;
+        const segs = 28;
+        const geom = new THREE.PlaneGeometry(w, 2.57, segs, 1);
+        const pos = geom.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const u = (pos.getX(i) + w * 0.5) / w;
+          pos.setZ(i, Math.sin(u * Math.PI * 9.0) * 0.042);
+        }
+        geom.computeVertexNormals();
+        const mesh = new THREE.Mesh(geom, sheerMat);
+        mesh.position.set((xa + xb) * 0.5, 1.29, zPos);
+        curtainGroup.add(mesh);
+      }
+    };
+    buildWavePanel(1.15, 3.42, 4.56); // Living Room South
+    buildWavePanel(5.06, 7.21, 4.56); // Bedroom South
+  }
+  rebuildCurtains();
+
+  // Refresh interactives array
+  function collectInteractives() {
+    interactives.length = 0;
+    root.traverse((c) => {
+      if (c.isMesh && c.visible && c.userData && c.userData.interactiveType) {
+        interactives.push(c);
+      }
+    });
+    return interactives;
+  }
+  collectInteractives();
+
+  /**
+   * Compute dynamic collision boxes + real-time architectural walkway clearances (< 700 mm warning check!)
+   */
+  function getFurnitureColliders() {
+    const boxes = [];
+    for (const item of movableItems.values()) {
+      if (!item.group.visible) continue;
+      const p = item.group.position;
+      const rot = Math.abs(Math.sin(item.group.rotation.y)) > 0.7;
+      const hw = rot ? item.halfD : item.halfW;
+      const hd = rot ? item.halfW : item.halfD;
+      boxes.push({
+        id: `furn_${item.id}`,
+        minX: p.x - hw,
+        maxX: p.x + hw,
+        minZ: p.z - hd,
+        maxZ: p.z + hd,
+        minY: 0,
+        maxY: item.maxY,
+      });
+    }
+    return boxes;
+  }
+
+  function evaluateClearances() {
+    const reports = [];
+    // 1. Bedroom walkway between North-wall Closet (z = 1.105) and North side of Bed
+    const bW = state.bedWidthCm / 100;
+    const bedNorthEdge = bedGroup.position.z - bW * 0.5 - 0.04;
+    const closetSouthEdge = closetGroup.position.z + 0.30;
+    const closetToBedMm = Math.round((bedNorthEdge - closetSouthEdge) * 1000);
+    reports.push({
+      label: 'Doorloop Kledingkast ↔ Bed',
+      mm: closetToBedMm,
+      ok: closetToBedMm >= 700,
+    });
+
+    // 2. Bedroom foot-of-bed walkway to West wall / Desk
+    const bedFootX = bedGroup.position.x - 1.05;
+    const westObstX = deskGroup.visible ? deskGroup.position.x + 0.23 : 4.700;
+    const footClearMm = Math.round((bedFootX - westObstX) * 1000);
+    reports.push({
+      label: deskGroup.visible ? 'Voeteneind Bed ↔ Bureau' : 'Voeteneind Bed ↔ Westwand',
+      mm: footClearMm,
+      ok: footClearMm >= 650,
+    });
+
+    // 3. Living Room TV viewing distance (180 cm Sofa eye position <-> West OLED TV screen)
+    const viewingMm = Math.round((sofaGroup.position.x + 0.15 - (tvHubGroup.position.x - 0.17)) * 1000);
+    reports.push({
+      label: `Kijkafstand Bank ↔ ${state.tvInches}" OLED TV`,
+      mm: viewingMm,
+      ok: viewingMm >= 2400,
+    });
+
+    // 4. Kitchen Peninsula <-> Dining Table / Sofa passage
+    if (diningGroup.visible) {
+      const islandToDiningMm = Math.round((diningGroup.position.x - 0.48 - 2.466) * 1000);
+      reports.push({
+        label: 'Doorloop Wijnkoeler-eiland ↔ Eettafel',
+        mm: islandToDiningMm,
+        ok: islandToDiningMm >= 650,
+      });
+    } else {
+      reports.push({
+        label: 'Vrije doorloop langs Wijnkoeler-eiland',
+        mm: Math.round((4.600 - 2.466) * 1000),
+        ok: true,
+      });
+    }
+
+    return reports;
+  }
+
+  return {
+    root,
+    state,
+    interactives,
+    movableItems,
+    getFurnitureColliders,
+    evaluateClearances,
+    toggleClosetOpen() {
+      state.closetOpen = !state.closetOpen;
+      rebuildCloset();
+      collectInteractives();
+      return state.closetOpen;
+    },
+    updateConfig(patch) {
+      Object.assign(state, patch);
+      if ('sofaHex' in patch || 'sofaStyle' in patch) rebuildSofa();
+      if ('tvInches' in patch) rebuildTvAndConsole();
+      if ('showSurroundSpeakers' in patch) surroundGroup.visible = Boolean(state.showSurroundSpeakers);
+      if ('showDiningTable' in patch) diningGroup.visible = Boolean(state.showDiningTable);
+      if ('showBedroomDesk' in patch) deskGroup.visible = Boolean(state.showBedroomDesk);
+      if ('showBalconySet' in patch) balconySetGroup.visible = Boolean(state.showBalconySet);
+      if ('showCurtains' in patch || 'curtainClosed' in patch) rebuildCurtains();
+      if ('closetHeightCm' in patch || 'closetFinish' in patch || 'closetDoorType' in patch || 'closetOpen' in patch) rebuildCloset();
+      if ('bedWidthCm' in patch) rebuildBed();
+      collectInteractives();
+    },
+    nudgeItem(itemId, dx, dz, dRotDeg = 0) {
+      const item = movableItems.get(itemId);
+      if (!item) return;
+      item.group.position.x += dx;
+      item.group.position.z += dz;
+      if (dRotDeg) item.group.rotation.y += THREE.MathUtils.degToRad(dRotDeg);
+    },
+  };
+}

@@ -1,0 +1,13 @@
+{
+  "name": "zaam-b72-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/b72_asbuilt.test.mjs",
+    "serve": "python3 -m http.server 4173"
+  },
+  "dependencies": {
+    "three": "0.188.0"
+  }
+}

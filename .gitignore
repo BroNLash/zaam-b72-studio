@@ -1,0 +1,11 @@
+# Dependencies: only the three.js runtime files the studio loads are published
+node_modules/*
+!node_modules/three/
+node_modules/three/src/
+node_modules/three/examples/fonts/
+node_modules/three/examples/jsm/libs/basis/
+node_modules/three/examples/jsm/libs/draco/
+node_modules/three/build/three.cjs
+node_modules/three/build/*.min.js
+.env*
+.DS_Store

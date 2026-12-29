@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ZAAM De Werf — Appartement B72 (3D As-Built Interieurstudio)</title>
+  <meta name="description" content="Interactieve 1e-persoons 3D Digital Twin & Interieurconfigurator voor ZAAM De Werf Bouwnummer B72 (4e verdieping Blok B1, Zaandam)." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23181a1c'/%3E%3Cpath d='M14 48V24l18-10 18 10v24H38V34H26v14z' fill='%23d4af72'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./node_modules/three/build/three.module.js",
+        "three/addons/": "./node_modules/three/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main id="viewport-container" aria-label="3D Appartement B72 Walkthrough Canvas"></main>
+
+  <!-- Center First-Person Reticle -->
+  <div id="fps-crosshair" class="crosshair" aria-hidden="true"></div>
+
+  <!-- Compact Top Navigation & Room Teleport Bar -->
+  <header class="top-bar">
+    <div class="brand-group">
+      <h1 class="brand-title">ZAAM De Werf · B72</h1>
+      <span class="brand-meta">Blok B1 (4e verd.) · 48,1 m² As-Built</span>
+    </div>
+
+    <nav class="room-strip" aria-label="Snel naar ruimte">
+      <button type="button" class="pill-btn" id="tp-hal" data-teleport="hal"><span class="kbd-tag">1</span>Hal</button>
+      <button type="button" class="pill-btn" id="tp-keuken" data-teleport="keuken"><span class="kbd-tag">2</span>Keuken</button>
+      <button type="button" class="pill-btn is-active" id="tp-woonkamer" data-teleport="woonkamer"><span class="kbd-tag">3</span>Woonkamer</button>
+      <button type="button" class="pill-btn" id="tp-balkon" data-teleport="balkon"><span class="kbd-tag">4</span>Balkon</button>
+      <button type="button" class="pill-btn" id="tp-slaapkamer" data-teleport="slaapkamer"><span class="kbd-tag">5</span>Slaapkamer</button>
+      <button type="button" class="pill-btn" id="tp-badkamer" data-teleport="badkamer"><span class="kbd-tag">6</span>Badkamer</button>
+      <button type="button" class="pill-btn" id="tp-toilet" data-teleport="toilet"><span class="kbd-tag">7</span>Toilet</button>
+      <button type="button" class="pill-btn" id="tp-techniek" data-teleport="techniekruimte"><span class="kbd-tag">8</span>Techniek</button>
+    </nav>
+
+    <div class="toolbar-actions">
+      <button type="button" class="pill-btn" id="btn-view-mode" title="Wissel tussen 1e Persoon en Bovenaanzicht (O)">Bovenaanzicht [O]</button>
+      <button type="button" class="pill-btn" id="btn-tool-measure" title="3D Laser Meetlint in millimeters (M)">Meetlint [M]</button>
+      <button type="button" class="pill-btn is-active" id="btn-toggle-drawer" aria-expanded="true" title="Open/sluit Interieurstudio (Tab)">Studio [Tab]</button>
+    </div>
+  </header>
+
+  <!-- Bottom-Left Live Interactive B72 Floorplan Minimap -->
+  <aside class="minimap-card" aria-label="Plattegrond Minimap B72">
+    <div class="minimap-header">
+      <span>Plattegrond B72</span>
+      <span id="minimap-coords">3.9, 3.8m</span>
+    </div>
+    <canvas id="minimap-canvas" width="180" height="170"></canvas>
+    <div class="controls-legend">
+      <strong>WASD</strong> lopen · <strong>Sleep / Dubbelklik</strong> rondkijken · <strong>E / Klik</strong> deur of kast · <strong>C</strong> zithoogte
+    </div>
+  </aside>
+
+  <!-- Non-Blocking Bottom Hover Specification Pill -->
+  <div id="hover-banner" class="hover-banner" role="status" aria-live="polite" hidden></div>
+
+  <!-- Collapsible Right-Side Interior Design Studio Drawer -->
+  <aside id="studio-drawer" class="studio-drawer" aria-label="Interieurstudio Configurator">
+    <div class="tablist-scroller" role="tablist" aria-label="Interieurstudio categorieën">
+      <button type="button" role="tab" id="tab-walls" aria-selected="true" tabindex="0">Wanden</button>
+      <button type="button" role="tab" id="tab-kitchen" aria-selected="false" tabindex="-1">Keuken</button>
+      <button type="button" role="tab" id="tab-furniture" aria-selected="false" tabindex="-1">Meubels &amp; Kast</button>
+      <button type="button" role="tab" id="tab-wetrooms" aria-selected="false" tabindex="-1">Bad &amp; Toilet</button>
+      <button type="button" role="tab" id="tab-lighting" aria-selected="false" tabindex="-1">Licht &amp; Screens</button>
+    </div>
+
+    <div class="tabpanels-viewport">
+      <!-- PANEL 1: WALL PAINT -->
+      <div role="tabpanel" id="panel-walls" aria-labelledby="tab-walls">
+        <div class="panel-inner">
+          <div class="section-block">
+            <label class="section-label" for="wall-target-select">
+              <span>Te schilderen wand (of druk [R] en klik muur)</span>
+            </label>
+            <select id="wall-target-select" class="select-input">
+              <option value="all">Alle droge wanden tegelijk</option>
+              <option value="wall_kitchen_north">Keuken achterwand (Noord)</option>
+              <option value="wall_living_west">Woonkamer TV-wand (West, 95cm HDMI)</option>
+              <option value="wall_living_east">Woonkamer Bankwand (Oost, Surround)</option>
+              <option value="wall_living_south">Woonkamer Balkonwand (Zuid)</option>
+              <option value="wall_bedroom_east">Slaapkamer Hoofdbordwand (Oost)</option>
+              <option value="wall_bedroom_north">Slaapkamer Kastwand (Noord)</option>
+              <option value="wall_bedroom_west">Slaapkamer Mediawand (West)</option>
+              <option value="wall_hal">Entree / Hal</option>
+            </select>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Architecturale verfkleuren</span>
+              <span class="section-hint">Plinten: RAL 9010</span>
+            </div>
+            <div id="wall-swatches" class="swatch-grid"></div>
+          </div>
+
+          <div class="section-block color-row">
+            <label class="section-label" for="wall-custom-hex">
+              <span>Eigen kleurkiezer (HEX / RAL)</span>
+            </label>
+            <input type="color" id="wall-custom-hex" value="#B5BCB0" />
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Verfafwerking (Glansgraad)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-sheen="0.88">Extra Mat (Kalkmat)</button>
+              <button type="button" class="pill-btn" data-sheen="0.64">Zijdemat (Afwasbaar)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 2: BRUYNZEEL KITCHEN & WINE COOLER -->
+      <div role="tabpanel" id="panel-kitchen" aria-labelledby="tab-kitchen" hidden="until-found">
+        <div class="panel-inner">
+          <div class="asbuilt-note">
+            <strong>Besteld:</strong> Bruynzeel Luxe 780 Atlas Laser <em>Kristalgrijs</em> (257 cm plafondhoog, 348 cm breed) + 30 mm <em>Composiet Raven</em> blad, zwarte Quooker Flex Round &amp; Pelgrim apparatuur.
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Schiereiland Uitvoering (246,6 × 95,4 cm)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" id="btn-kitchen-wine" data-kitchen-variant="winecooler">Met Wijnkoeler &amp; Barkrukken</button>
+              <button type="button" class="pill-btn" id="btn-kitchen-orig" data-kitchen-variant="original">Origineel Bruynzeel</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="kitchen-backsplash-select">
+              <span>Spatwand achter spoelbak (180 × 55,5 cm)</span>
+            </label>
+            <select id="kitchen-backsplash-select" class="select-input">
+              <option value="paint">Schilderwerk (afwasbare muurverf)</option>
+              <option value="upstand">Composiet Raven spatrand (6 cm plint)</option>
+              <option value="raven_slab">Volledige Composiet Raven achterwand</option>
+              <option value="zellige_tile">Handvorm Salie Zellige wandtegels</option>
+            </select>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="kitchen-led-slider">
+              <span>3× Zwarte Onderbouw LED-spots (2700K)</span>
+              <span id="kitchen-led-readout" class="section-hint">100%</span>
+            </label>
+            <input type="range" id="kitchen-led-slider" min="0" max="150" value="100" />
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 3: FURNITURE & CLOSET PLANNER -->
+      <div role="tabpanel" id="panel-furniture" aria-labelledby="tab-furniture" hidden="until-found">
+        <div class="panel-inner">
+          <div class="section-block">
+            <div class="section-label">
+              <span>Live Doorloopmaten (min. advies 700 mm)</span>
+            </div>
+            <div id="clearance-readout" class="clearance-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Slaapkamer Kledingkast (Nis 188 × 60 cm)</span>
+            </div>
+            <select id="closet-finish-select" class="select-input" aria-label="Kastkleur"></select>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-closet-height="255">255 cm (Tot plafond)</button>
+              <button type="button" class="pill-btn" data-closet-height="236">236 cm (PAX maat)</button>
+            </div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-closet-doors="hinged">4 Draaideuren</button>
+              <button type="button" class="pill-btn" data-closet-doors="sliding_mirror">Schuif + Spiegeldeur</button>
+            </div>
+            <button type="button" class="pill-btn" id="btn-toggle-closet-open">Open / Sluit Kastdeuren (check ruimte)</button>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Tweepersoonsbed (tussen 220 cm WCD's)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-bed-width="160">160 × 200 cm</button>
+              <button type="button" class="pill-btn" data-bed-width="180">180 × 200 cm</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>180 cm Bank (tussen 1250+vl Surround) &amp; TV</span></div>
+            <div id="sofa-swatches" class="swatch-grid"></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-sofa-style="straight_180">2,5-Zits 180 cm</button>
+              <button type="button" class="pill-btn" data-sofa-style="chaise_180">Met Chaise Longue</button>
+            </div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn" data-tv-size="55">55" TV</button>
+              <button type="button" class="pill-btn is-active" data-tv-size="65">65" TV</button>
+              <button type="button" class="pill-btn" data-tv-size="75">75" TV</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Extra Meubels &amp; Gordijnen</span></div>
+            <label><input type="checkbox" id="chk-dining-table" /> Test extra ronde eettafel (Ø95 cm)</label>
+            <label><input type="checkbox" id="chk-surround-spk" checked /> Surround speakers op 1250+vl</label>
+            <label><input type="checkbox" id="chk-bedroom-desk" checked /> Slaapkamer bureau/kaptafel (Cat-6)</label>
+            <label><input type="checkbox" id="chk-curtains" checked /> Wave inbetween gordijnen (Zuidgevel)</label>
+            <label><input type="checkbox" id="chk-curtains-closed" /> Gordijnen dichttrekken</label>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="furn-nudge-target"><span>Meubel verschuiven (per 10 cm / 15°)</span></label>
+            <select id="furn-nudge-target" class="select-input">
+              <option value="sofa_180">Bank (180 cm)</option>
+              <option value="coffee_table">Salontafel Ø84 cm</option>
+              <option value="dining_table">Ronde Eettafel Ø95 cm</option>
+              <option value="bedroom_bed">Bed + Nachtkastjes</option>
+              <option value="bedroom_closet">Kledingkast</option>
+              <option value="bedroom_desk">Slaapkamer Bureau</option>
+            </select>
+            <div class="nudge-pad">
+              <button type="button" class="pill-btn" data-nudge="rotL">↺ 15°</button>
+              <button type="button" class="pill-btn" data-nudge="n">▲ Noord</button>
+              <button type="button" class="pill-btn" data-nudge="rotR">↻ 15°</button>
+              <button type="button" class="pill-btn" data-nudge="w">◀ West</button>
+              <button type="button" class="pill-btn" data-nudge="s">▼ Zuid</button>
+              <button type="button" class="pill-btn" data-nudge="e">Oost ▶</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 4: AS-BUILT BATHROOM, SHOWER SCREEN & TOILET -->
+      <div role="tabpanel" id="panel-wetrooms" aria-labelledby="tab-wetrooms" hidden="until-found">
+        <div class="panel-inner">
+          <div class="asbuilt-note">
+            <strong>Definitief Besteld (As-Built):</strong> Design <em>Heldergrijs</em> beton-ciré tegels (45×45 vloer, 20×20 douche, 30×60 wand tot 2,60 m plafond in badkamer én toilet), <em>Square 120 cm Nebraska Eiken</em> meubel met 2× Grohe Cosmopolitan kranen, 120 cm LED spiegelkast, Crometta 240 rainshower &amp; V&amp;B Architectura Design toilet.
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="shower-screen-style">
+              <span>Keuze na oplevering: Vast Douchescherm</span>
+            </label>
+            <select id="shower-screen-style" class="select-input">
+              <option value="frameless_rvs">Helder glas met geschuurd RVS profiel</option>
+              <option value="black_loft">Matzwart Industrieel Loft kader</option>
+              <option value="fluted_rvs">Geribbeld privacy-glas (Fluted) + RVS</option>
+              <option value="none">Nog zonder douchescherm</option>
+            </select>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="shower-screen-width">
+              <span>Breedte douchescherm (badkamer = 129 cm)</span>
+            </label>
+            <select id="shower-screen-width" class="select-input">
+              <option value="0.80">80 cm (49 cm vrije instap)</option>
+              <option value="0.85" selected>85 cm (44 cm instap — ideaal langs deur)</option>
+              <option value="0.90">90 cm (39 cm instap)</option>
+            </select>
+          </div>
+
+          <div class="section-block">
+            <label>
+              <input type="checkbox" id="chk-unlock-wetroom-sandbox" />
+              Ontgrendel tegel-/meubel-sandbox (wat-als vergelijking)
+            </label>
+          </div>
+
+          <div id="wetroom-sandbox-controls" class="section-block" hidden>
+            <label class="section-label" for="wet-tile-select"><span>Alternatieve Tegelstijl</span></label>
+            <select id="wet-tile-select" class="select-input"></select>
+
+            <label class="section-label" for="wet-vanity-select"><span>Kleur Square 120 Meubel</span></label>
+            <select id="wet-vanity-select" class="select-input">
+              <option value="nebraska_eiken">Nebraska Eiken (Besteld)</option>
+              <option value="natural_oak">Naturel Licht Eiken</option>
+              <option value="smoked_walnut">Gerookt Noten / Congo Brown</option>
+              <option value="matte_white">Mat Wit</option>
+              <option value="matte_anthracite">Mat Antraciet</option>
+            </select>
+
+            <label class="section-label" for="wet-tap-select"><span>Kranen &amp; Douche Finish</span></label>
+            <select id="wet-tap-select" class="select-input">
+              <option value="chrome">Hoogglans Chroom (Besteld)</option>
+              <option value="matte_black">Mat Zwart</option>
+              <option value="rvs">Geborsteld RVS / Nikkel</option>
+              <option value="brushed_brass">Geborsteld Messing / Goud</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <!-- PANEL 5: ZAANDAM SUN, EXTERIOR SOLAR SCREENS & QUALITY -->
+      <div role="tabpanel" id="panel-lighting" aria-labelledby="tab-lighting" hidden="until-found">
+        <div class="panel-inner">
+          <div class="section-block">
+            <label class="section-label" for="time-slider">
+              <span>Zonnestand Zaandam (158° ZZO / 248° WZW)</span>
+              <span id="time-readout" class="section-hint">14:30</span>
+            </label>
+            <input type="range" id="time-slider" min="7" max="22.5" step="0.25" value="14.5" />
+            <div class="seg-row">
+              <button type="button" class="pill-btn" data-time-preset="9.0">Ochtend</button>
+              <button type="button" class="pill-btn" data-time-preset="13.5">Middagzon</button>
+              <button type="button" class="pill-btn" data-time-preset="19.25">Avondgoud (West)</button>
+              <button type="button" class="pill-btn" data-time-preset="21.5">Avond LED</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="solar-screen-slider">
+              <span>2× Elektrische Buitenscreens Zuidgevel (20.10.10)</span>
+              <span id="solar-screen-readout" class="section-hint">0%</span>
+            </label>
+            <input type="range" id="solar-screen-slider" min="0" max="100" step="5" value="0" />
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Binnenverlichting (2700K Plafondarmaturen)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-lights-mode="auto">Automatisch</button>
+              <button type="button" class="pill-btn" data-lights-mode="on">Alles Aan</button>
+              <button type="button" class="pill-btn" data-lights-mode="off">Alles Uit</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="eye-height-slider">
+              <span>Ooghoogte in 1e Persoon ([C] = Zithoogte 105 cm)</span>
+              <span id="eye-height-readout" class="section-hint">170 cm</span>
+            </label>
+            <input type="range" id="eye-height-slider" min="155" max="198" step="1" value="170" />
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Grafische Kwaliteit (Post-FX &amp; Schaduwen)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-quality="ultra">Ultra (SMAA + Bloom)</button>
+              <button type="button" class="pill-btn" data-quality="balanced">Gebalanceerd</button>
+              <button type="button" class="pill-btn" data-quality="performance">Snel (60fps)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="drawer-footer">
+      <div class="seg-row" style="width:100%">
+        <button type="button" class="pill-btn" data-concept-slot="A" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept A</button>
+        <button type="button" class="pill-btn" data-concept-slot="B" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept B</button>
+        <button type="button" class="pill-btn" data-concept-slot="C" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept C</button>
+      </div>
+      <div class="seg-row" style="width:100%">
+        <button type="button" class="pill-btn" id="btn-export-png">Foto (.PNG)</button>
+        <button type="button" class="pill-btn" id="btn-export-glb">3D Export (.GLB)</button>
+      </div>
+    </footer>
+  </aside>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
