@@ -366,8 +366,11 @@ export const KITCHEN_SPEC = {
     hobWidth: 0.600,
     hobDepth: 0.520,
     southStorageWidth: 1.250, // 50 filler + 1200 Tip-On shallow storage (0.340 m deep)
-    kneeSpaceWidth: 1.168,    // East barstool overhang section
-    wineCoolerWidth: 0.380,   // Envisioned end-mounted black-glass wine cooler facing East (+X)
+    kneeSpaceWidth: 1.200,      // East 4-seat bar section (x = 1.266 .. 2.466)
+    spineWidth: 0.352,          // Centered structural & wine-cooler spine (z = 1.801 .. 2.153)
+    barOverhangEachSide: 0.301, // Symmetrical ~30 cm knee overhang on BOTH Living (+Z) and Kitchen (-Z) sides
+    wineCoolerWidth: 0.300,     // Slim 30 cm undercounter black-glass wine cooler facing East (+X)
+    barstoolCount: 4,           // 2 on Living Room side + 2 on Kitchen side
   },
 };
 
@@ -560,6 +563,9 @@ export function buildStructuralColliders(openDoorIds = new Set(['door_woonkamer'
     KITCHEN_SPEC.peninsula.zEnd,
     KITCHEN_SPEC.peninsula.height
   );
+
+  // 17. Techniekruimte East-Wall Laundry & Storage Wall Unit (1320 x 680 x 2500 mm)
+  addWall('collider_techniek_laundry_unit', 6.900, 7.580, -0.930, 0.390, 2.500);
 
   return boxes;
 }

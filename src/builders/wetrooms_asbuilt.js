@@ -22,8 +22,13 @@ function createTiledPlane(x0, z0, x1, z1, y0, y1, mat, periodX, periodY, normalS
   }
   const mesh = new THREE.Mesh(geom, mat);
   mesh.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-  const angle = Math.atan2(z1 - z0, x1 - x0);
-  mesh.rotation.y = -angle + (normalSign < 0 ? Math.PI : 0);
+  const dx = x1 - x0;
+  const dz = z1 - z0;
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    mesh.rotation.y = normalSign >= 0 ? 0 : Math.PI;
+  } else {
+    mesh.rotation.y = normalSign >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+  }
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -275,14 +280,17 @@ export function buildAsBuiltWetRooms(mats) {
   root.add(createBox(T.xMin, T.xMax, 0, 1.180, T.zMin, cistZ, mats.wetWallTileMat));
   // Brushed RVS corner profile trim along top shelf of concealed cistern!
   root.add(createBox(T.xMin, T.xMax, 1.176, 1.184, cistZ - 0.008, cistZ + 0.004, mats.rvsBrushed, false));
+  // World-UV tiled cistern top shelf
+  root.add(createTiledFloor(T.xMin, T.xMax, T.zMin, cistZ, 1.181, mats.wetWallTileMat, 1.80));
   // Full-height 2.60 m 30x60 Heldergrijs wall tiles on all 4 toilet walls
   root.add(createTiledPlane(T.xMin, cistZ + 0.002, T.xMax, cistZ + 0.002, 0, 1.180, mats.wetWallTileMat, 1.80, 1.80, 1));
   root.add(createTiledPlane(T.xMin, T.zMin + 0.003, T.xMax, T.zMin + 0.003, 1.180, H, mats.wetWallTileMat, 1.80, 1.80, 1));
   root.add(createTiledPlane(T.xMin, T.zMax - 0.003, T.xMax, T.zMax - 0.003, 0, H, mats.wetWallTileMat, 1.80, 1.80, -1));
   root.add(createTiledPlane(T.xMax - 0.003, T.zMin, T.xMax - 0.003, T.zMax, 0, H, mats.wetWallTileMat, 1.80, 1.80, -1));
-  // West toilet wall split around door_toilet (-2.440 .. -1.600)
+  // West toilet wall split around door_toilet (-2.440 .. -1.600) + missing 20 mm South strip (-1.600 .. -1.580)
   root.add(createTiledPlane(T.xMin + 0.003, T.zMin, T.xMin + 0.003, -2.440, 0, H, mats.wetWallTileMat, 1.80, 1.80, 1));
   root.add(createTiledPlane(T.xMin + 0.003, -2.440, T.xMin + 0.003, -1.600, doorH, H, mats.wetWallTileMat, 1.80, 1.80, 1));
+  root.add(createTiledPlane(T.xMin + 0.003, -1.600, T.xMin + 0.003, T.zMax, 0, H, mats.wetWallTileMat, 1.80, 1.80, 1));
 
   // Signed Villeroy & Boch Architectura Design Rimless Wall-Hung WC + White Dual-Flush Plate
   const wcX = (T.xMin + T.xMax) * 0.5; // 5.390
@@ -376,28 +384,242 @@ export function buildAsBuiltWetRooms(mats) {
     root.add(cp);
   }
 
-  // MV Mechanical Ventilation Unit on East wall (z = -1.05, y = 1.55)
-  const mvBox = createBox(TR.xMax - 0.36, TR.xMax - 0.01, 1.42, 1.88, -1.28, -0.82, mats.steelFrameWhite);
+  // MV Mechanical Ventilation Unit on East wall shifted North of the laundry wall unit (z = -1.46 .. -1.02, y = 1.56 .. 2.00)
+  const mvBox = createBox(TR.xMax - 0.36, TR.xMax - 0.01, 1.56, 2.00, -1.46, -1.02, mats.steelFrameWhite);
   mvBox.userData = { interactiveType: 'info', label: 'CO2-gestuurde Mechanische Ventilatiebox (MV)' };
   root.add(mvBox);
   interactives.push(mvBox);
-
-  // Stacked Washing Machine (WM) & Tumble Dryer (WD) Tower in SE corner (x: 6.88..7.52, z: -0.32..0.34)
-  const applianceBody = mats.steelFrameWhite;
-  const drumRing = mats.matteBlackMetal;
-  for (const [y0, lbl] of [[0.00, 'Wasmachine (WM)'], [0.87, 'Warmtepompdroger (WD)']]) {
-    const box = new THREE.Mesh(new RoundedBoxGeometry(0.60, 0.85, 0.62, 2, 0.012), applianceBody);
-    box.position.set(TR.xMax - 0.34, y0 + 0.425, TR.zMax - 0.35);
-    box.castShadow = true;
-    box.userData = { interactiveType: 'info', label: `${lbl} — Aangesloten op aparte groep (1050+)` };
-    root.add(box);
-    interactives.push(box);
-
-    const porthole = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.024, 12, 24), drumRing);
-    porthole.rotation.y = Math.PI / 2;
-    porthole.position.set(TR.xMax - 0.645, y0 + 0.40, TR.zMax - 0.35);
-    root.add(porthole);
+  // Two vertical spiral-steel ventilation ducts rising from MV unit into ceiling
+  for (const dz of [-1.34, -1.14]) {
+    const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, H - 2.00, 16), mats.rvsBrushed);
+    duct.position.set(TR.xMax - 0.18, 2.00 + (H - 2.00) * 0.5, dz);
+    duct.castShadow = true;
+    root.add(duct);
   }
+
+  // Configurable Built-In Laundry & Storage Wall Unit (Wasruimte-kastenwand: 132 x 68 x 250 cm)
+  // Occupies East wall x = 6.900 .. 7.576, z = -0.930 .. +0.390 (leaves 950 mm clear floor in front of door_techniek!)
+  const laundryUnitGroup = new THREE.Group();
+  laundryUnitGroup.name = 'Techniekruimte_Laundry_Wall_Unit';
+  root.add(laundryUnitGroup);
+
+  let laundryLayout = 'elevated_side_by_side';
+  let laundryFinish = 'white_lion';
+
+  const getLaundryFinishMat = (finishId) => {
+    switch (finishId) {
+      case 'kristalgrijs': return mats.bruynzeelKristalgrijs;
+      case 'natural_oak': return mats.naturalOak;
+      case 'nebraska_eiken': return mats.nebraskaEiken;
+      case 'smoked_walnut': return mats.smokedWalnut;
+      default: return mats.doorWhiteLion;
+    }
+  };
+
+  const fasciaMat = new THREE.MeshStandardMaterial({ color: 0x202327, roughness: 0.35, metalness: 0.15 });
+  const drumCavityMat = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.72 });
+  const linenMat1 = mats.createUpholsteryMaterial('#EDEAE2', 0.90);
+  const linenMat2 = mats.createUpholsteryMaterial('#B7BFB4', 0.88);
+  const linenMat3 = mats.createUpholsteryMaterial('#C8C0B4', 0.90);
+  const bottleMatWhite = new THREE.MeshPhysicalMaterial({ color: 0xf0f0ec, roughness: 0.32, clearcoat: 0.3 });
+  const bottleMatAmber = new THREE.MeshPhysicalMaterial({ color: 0xb9824a, roughness: 0.25, clearcoat: 0.45 });
+
+  function buildWasherOrDryer(centerZ, bottomY, type = 'wm') {
+    const g = new THREE.Group();
+    const xFront = 6.935;
+    const xBack = 7.535;
+    const bodyW = 0.596;
+    const bodyH = 0.845;
+    const bodyD = xBack - xFront; // 0.600 m
+    const label = type === 'wm' ? 'Wasmachine (WM) — Aparte groep 1050+' : 'Warmtepompdroger (WD) — Aparte groep 1050+';
+
+    // Crisp white rounded appliance cabinet
+    const body = new THREE.Mesh(new RoundedBoxGeometry(bodyD, bodyH, bodyW, 2, 0.012), mats.steelFrameWhite);
+    body.position.set((xFront + xBack) * 0.5, bottomY + bodyH * 0.5, centerZ);
+    body.castShadow = true;
+    body.receiveShadow = true;
+    body.userData = { interactiveType: 'info', label };
+    g.add(body);
+
+    // Top control fascia strip (y = bottomY + 0.70 .. bottomY + 0.83)
+    const fascia = createBox(xFront - 0.008, xFront + 0.002, bottomY + 0.70, bottomY + 0.825, centerZ - 0.285, centerZ + 0.285, mats.plinthRal9010, false);
+    g.add(fascia);
+    // Detergent drawer (WM) or condensate tank (WD) on left side (facing -X -> South is +Z left)
+    g.add(createBox(xFront - 0.011, xFront - 0.004, bottomY + 0.715, bottomY + 0.815, centerZ + 0.095, centerZ + 0.270, mats.doorWhiteLion, false));
+    g.add(createBox(xFront - 0.014, xFront - 0.010, bottomY + 0.790, bottomY + 0.805, centerZ + 0.140, centerZ + 0.225, mats.matteBlackMetal, false));
+    // Dark OLED display strip + rotary program dial
+    g.add(createBox(xFront - 0.011, xFront - 0.005, bottomY + 0.735, bottomY + 0.795, centerZ - 0.245, centerZ - 0.065, fasciaMat, false));
+    const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.018, 20), mats.matteBlackMetal);
+    dial.rotation.z = Math.PI / 2;
+    dial.position.set(xFront - 0.012, bottomY + 0.765, centerZ + 0.015);
+    g.add(dial);
+    const dialRing = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.003, 10, 20), mats.rvsBrushed);
+    dialRing.rotation.y = Math.PI / 2;
+    dialRing.position.set(xFront - 0.008, bottomY + 0.765, centerZ + 0.015);
+    g.add(dialRing);
+
+    // Porthole dark inner drum cavity + matte-black outer ring + curved clear glass door
+    const cy = bottomY + 0.37;
+    const drumDisk = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.155, 0.016, 28), drumCavityMat);
+    drumDisk.rotation.z = Math.PI / 2;
+    drumDisk.position.set(xFront - 0.006, cy, centerZ);
+    g.add(drumDisk);
+
+    const porthole = new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.024, 14, 28), mats.matteBlackMetal);
+    porthole.rotation.y = Math.PI / 2;
+    porthole.position.set(xFront - 0.014, cy, centerZ);
+    g.add(porthole);
+
+    const innerTrim = new THREE.Mesh(new THREE.TorusGeometry(0.145, 0.006, 10, 28), mats.chromePolished);
+    innerTrim.rotation.y = Math.PI / 2;
+    innerTrim.position.set(xFront - 0.016, cy, centerZ);
+    g.add(innerTrim);
+
+    const doorGlass = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.142, 0.008, 24), mats.clearArchitecturalGlass);
+    doorGlass.rotation.z = Math.PI / 2;
+    doorGlass.position.set(xFront - 0.022, cy, centerZ);
+    g.add(doorGlass);
+
+    g.traverse((c) => {
+      if (c.isMesh) c.userData = { interactiveType: 'info', label };
+    });
+    return g;
+  }
+
+  function addCabinetDoor(xFace, z0, z1, y0, y1, cabMat, pullSide = 'south', label = 'Opbergkast') {
+    const gap = 0.0025;
+    const fh = (y1 - y0) - gap * 2;
+    const fd = (z1 - z0) - gap * 2;
+    const door = new THREE.Mesh(new RoundedBoxGeometry(0.020, fh, fd, 2, 0.002), cabMat);
+    door.position.set(xFace + 0.010, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
+    door.castShadow = true;
+    door.receiveShadow = true;
+    door.userData = { interactiveType: 'info', label };
+    laundryUnitGroup.add(door);
+
+    const pullZ = pullSide === 'south' ? z1 - gap - 0.036 : z0 + gap + 0.036;
+    const pullY0 = Math.min((y0 + y1) * 0.5 - 0.09, y0 + 0.22);
+    const pullY1 = Math.min(y1 - 0.08, pullY0 + 0.18);
+    laundryUnitGroup.add(createBox(xFace - 0.014, xFace + 0.002, Math.max(y0 + 0.04, pullY0), pullY1, pullZ - 0.006, pullZ + 0.006, mats.matteBlackMetal));
+  }
+
+  function addShelfProps(xMin, zCenter, shelfY) {
+    // Neat folded linen towel stacks (no plants!)
+    const s1 = new THREE.Mesh(new RoundedBoxGeometry(0.26, 0.055, 0.28, 2, 0.012), linenMat1);
+    s1.position.set(xMin + 0.19, shelfY + 0.028, zCenter + 0.10);
+    laundryUnitGroup.add(s1);
+    const s2 = new THREE.Mesh(new RoundedBoxGeometry(0.25, 0.052, 0.27, 2, 0.012), linenMat2);
+    s2.position.set(xMin + 0.19, shelfY + 0.082, zCenter + 0.10);
+    laundryUnitGroup.add(s2);
+    const s3 = new THREE.Mesh(new RoundedBoxGeometry(0.24, 0.048, 0.26, 2, 0.012), linenMat3);
+    s3.position.set(xMin + 0.19, shelfY + 0.132, zCenter + 0.10);
+    laundryUnitGroup.add(s3);
+    // Two detergent bottles
+    const b1 = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.044, 0.21, 14), bottleMatWhite);
+    b1.position.set(xMin + 0.18, shelfY + 0.105, zCenter - 0.13);
+    laundryUnitGroup.add(b1);
+    const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.032, 12), mats.matteBlackMetal);
+    cap1.position.set(xMin + 0.18, shelfY + 0.224, zCenter - 0.13);
+    laundryUnitGroup.add(cap1);
+    const b2 = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.038, 0.18, 14), bottleMatAmber);
+    b2.position.set(xMin + 0.24, shelfY + 0.090, zCenter - 0.21);
+    laundryUnitGroup.add(b2);
+  }
+
+  function rebuildLaundryWallUnit(layout = laundryLayout, finishId = laundryFinish) {
+    laundryLayout = layout;
+    laundryFinish = finishId;
+    while (laundryUnitGroup.children.length) laundryUnitGroup.remove(laundryUnitGroup.children[0]);
+
+    const x0 = 6.900;
+    const x1 = 7.576;
+    const z0 = -0.930;
+    const z1 = 0.390;
+    const zMid = (z0 + z1) * 0.5; // -0.270 (two 0.660 m bays: North -0.93..-0.27, South -0.27..+0.39)
+    const cabMat = getLaundryFinishMat(finishId);
+    const pT = 0.022;
+
+    // Recessed 80 mm plinth + dark interior carcass shadow back
+    laundryUnitGroup.add(createBox(x0 + 0.045, x1, 0.000, 0.080, z0 + 0.010, z1 - 0.010, mats.cabinetShadowGap));
+    laundryUnitGroup.add(createBox(x0 + 0.042, x0 + 0.056, 0.000, 0.080, z0 + 0.010, z1 - 0.010, cabMat));
+
+    // Outer side cheeks, center divider & top crown panel (y = 0.080 .. 2.500 m)
+    laundryUnitGroup.add(createBox(x0, x1, 0.080, 2.500, z0, z0 + pT, cabMat));
+    laundryUnitGroup.add(createBox(x0, x1, 0.080, 2.500, z1 - pT, z1, cabMat));
+    laundryUnitGroup.add(createBox(x0, x1, 0.080, 2.478, zMid - 0.011, zMid + 0.011, cabMat));
+    laundryUnitGroup.add(createBox(x0, x1, 2.478, 2.500, z0, z1, cabMat));
+    laundryUnitGroup.add(createBox(x1 - 0.014, x1, 0.080, 2.478, z0 + pT, z1 - pT, mats.cabinetShadowGap));
+
+    if (layout === 'tower_plus_closet') {
+      // SOUTH BAY (-0.27 .. +0.39): Floor-level WM + pull-out shelf + stacked WD + top cabinet
+      const southMid = (zMid + z1) * 0.5;
+      laundryUnitGroup.add(createBox(x0 + 0.015, x1, 0.080, 0.095, zMid + 0.011, z1 - pT, cabMat));
+      laundryUnitGroup.add(buildWasherOrDryer(southMid, 0.096, 'wm'));
+      // Pull-out laundry folding shelf (uitschuifplank)
+      laundryUnitGroup.add(createBox(x0 - 0.008, x1 - 0.02, 0.946, 0.972, zMid + 0.012, z1 - pT - 0.002, mats.naturalOak));
+      laundryUnitGroup.add(createBox(x0 - 0.018, x0 - 0.004, 0.952, 0.966, southMid - 0.09, southMid + 0.09, mats.matteBlackMetal));
+      laundryUnitGroup.add(buildWasherOrDryer(southMid, 0.974, 'wd'));
+      // Upper storage shelf & hinged door above dryer (1.825 .. 2.478)
+      laundryUnitGroup.add(createBox(x0 + 0.015, x1, 1.825, 1.847, zMid + 0.011, z1 - pT, cabMat));
+      addCabinetDoor(x0, zMid + 0.011, z1 - pT, 1.847, 2.478, cabMat, 'north', 'Bovenkast boven droger (opbergruimte)');
+
+      // NORTH BAY (-0.93 .. -0.27): Full-height broom/utility & linen storage closet!
+      laundryUnitGroup.add(createBox(x0 + 0.015, x1, 0.080, 0.095, z0 + pT, zMid - 0.011, cabMat));
+      laundryUnitGroup.add(createBox(x0 + 0.015, x1, 1.380, 1.402, z0 + pT, zMid - 0.011, cabMat));
+      laundryUnitGroup.add(createBox(x0 + 0.02, x1 - 0.02, 1.825, 1.847, z0 + pT, zMid - 0.011, cabMat));
+      addCabinetDoor(x0, z0 + pT, zMid - 0.011, 0.082, 1.385, cabMat, 'south', 'Hoge voorraad- & bezemkast (onder)');
+      addCabinetDoor(x0, z0 + pT, zMid - 0.011, 1.390, 2.478, cabMat, 'south', 'Hoge voorraad- & linnenkast (boven)');
+    } else {
+      // DEFAULT: ELEVATED SIDE-BY-SIDE WM & WD + DRAWERS + OPEN NICHE + 4 OVERHEAD CABINET DOORS
+      const northMid = (z0 + zMid) * 0.5; // -0.600 (WD)
+      const southMid = (zMid + z1) * 0.5; // +0.060 (WM)
+
+      // Dark backing behind drawers & upper doors
+      laundryUnitGroup.add(createBox(x0 + 0.022, x1 - 0.014, 0.080, 0.485, z0 + pT, z1 - pT, mats.cabinetShadowGap));
+      laundryUnitGroup.add(createBox(x0 + 0.022, x1 - 0.014, 1.685, 2.478, z0 + pT, z1 - pT, mats.cabinetShadowGap));
+
+      // Lower deep pull-out laundry-basket & detergent drawers (y = 0.08 .. 0.48)
+      addCabinetDoor(x0, z0 + pT, zMid - 0.011, 0.082, 0.478, cabMat, 'south', 'Uittreklade wasmand (onder droger)');
+      addCabinetDoor(x0, zMid + 0.011, z1 - pT, 0.082, 0.478, cabMat, 'north', 'Uittreklade wasmand (onder wasmachine)');
+
+      // Two ergonomic pull-out basket shelves (uitschuifplanken) directly under WM & WD (y = 0.485 .. 0.510)
+      for (const [za, zb, cz] of [[z0 + pT, zMid - 0.011, northMid], [zMid + 0.011, z1 - pT, southMid]]) {
+        laundryUnitGroup.add(createBox(x0 - 0.006, x1, 0.485, 0.510, za, zb, mats.naturalOak));
+        laundryUnitGroup.add(createBox(x0 - 0.016, x0 - 0.002, 0.491, 0.504, cz - 0.08, cz + 0.08, mats.matteBlackMetal));
+      }
+
+      // Elevated side-by-side Warmtepompdroger (North) & Wasmachine (South) at ergonomic working height (y = 0.512 .. 1.357)
+      laundryUnitGroup.add(buildWasherOrDryer(northMid, 0.512, 'wd'));
+      laundryUnitGroup.add(buildWasherOrDryer(southMid, 0.512, 'wm'));
+
+      // Continuous folding worktop shelf across both appliances (y = 1.370 .. 1.398)
+      laundryUnitGroup.add(createBox(x0, x1, 1.370, 1.398, z0 + pT, z1 - pT, mats.naturalOak));
+
+      // Open towel & detergent storage niche (y = 1.398 .. 1.682) with neat folded linen stacks & bottles
+      laundryUnitGroup.add(createBox(x0, x1, 1.682, 1.704, z0 + pT, z1 - pT, cabMat));
+      addShelfProps(x0, northMid, 1.398);
+      addShelfProps(x0, southMid, 1.398);
+
+      // 4 hinged overhead storage cabinet doors (y = 1.704 .. 2.478)
+      const nHalf = (z0 + pT + zMid - 0.011) * 0.5;
+      const sHalf = (zMid + 0.011 + z1 - pT) * 0.5;
+      addCabinetDoor(x0, z0 + pT, nHalf, 1.704, 2.478, cabMat, 'south', 'Bovenkast wasruimte (1/4)');
+      addCabinetDoor(x0, nHalf, zMid - 0.011, 1.704, 2.478, cabMat, 'north', 'Bovenkast wasruimte (2/4)');
+      addCabinetDoor(x0, zMid + 0.011, sHalf, 1.704, 2.478, cabMat, 'south', 'Bovenkast wasruimte (3/4)');
+      addCabinetDoor(x0, sHalf, z1 - pT, 1.704, 2.478, cabMat, 'north', 'Bovenkast wasruimte (4/4)');
+    }
+  }
+  rebuildLaundryWallUnit(laundryLayout, laundryFinish);
+
+  function collectWetroomInteractives() {
+    interactives.length = 0;
+    root.traverse((c) => {
+      if (c.isMesh && c.userData && c.userData.interactiveType) {
+        interactives.push(c);
+      }
+    });
+  }
+  collectWetroomInteractives();
 
   return {
     root,
@@ -406,6 +628,11 @@ export function buildAsBuiltWetRooms(mats) {
     mirrorReflector,
     setShowerScreen(style, widthM) {
       rebuildShowerScreen(style, widthM);
+      collectWetroomInteractives();
+    },
+    setLaundryUnit(layout, finishId) {
+      rebuildLaundryWallUnit(layout ?? laundryLayout, finishId ?? laundryFinish);
+      collectWetroomInteractives();
     },
     setVanityWoodFinish(finishId) {
       const map = {

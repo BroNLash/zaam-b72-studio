@@ -35,7 +35,7 @@ function bootstrap() {
   const shell = buildShellAndDoors(mats);
   const kitchen = buildBruynzeelKitchen(mats);
   const wetrooms = buildAsBuiltWetRooms(mats);
-  const furniture = buildFurnitureAndClosets(mats);
+  const furniture = buildFurnitureAndClosets(mats, shell);
 
   scene.add(shell.root, kitchen.root, wetrooms.root, furniture.root);
 
@@ -83,6 +83,10 @@ function bootstrap() {
       onSelectWallZone: (z) => {
         hud?.onSelectWallZone(z);
         requestRender(4);
+      },
+      onWallClick: (z, paintImmediately) => {
+        hud?.onWallClick(z, paintImmediately);
+        requestRender(6);
       },
       onSelectFurnitureItem: (id) => {
         hud?.onSelectFurnitureItem(id);

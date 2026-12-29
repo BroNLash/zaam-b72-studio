@@ -24,6 +24,25 @@ export function createWorldUVFloorPatch(xMin, xMax, zMin, zMax, y, material, uvP
   return mesh;
 }
 
+const WALL_ZONE_LABELS = {
+  wall_kitchen_north: 'Keuken achterwand (Noord)',
+  wall_living_west: 'Woonkamer / Keuken Westwand (TV & raam)',
+  wall_living_east: 'Woonkamer Bankwand (Oost)',
+  wall_living_south: 'Woonkamer Balkonwand (Zuid)',
+  wall_bedroom_north: 'Slaapkamer Kastwand (Noord)',
+  wall_bedroom_east: 'Slaapkamer Hoofdbordwand (Oost)',
+  wall_bedroom_west: 'Slaapkamer Mediawand (West)',
+  wall_bedroom_south: 'Slaapkamer Raamwand (Zuid)',
+  wall_hal: 'Entree / Hal wanden',
+  wall_techniek: 'Techniek / Wasruimte wanden',
+  ceiling_woonkamer: 'Plafond Woonkamer / Keuken',
+  ceiling_slaapkamer: 'Plafond Slaapkamer',
+  ceiling_hal: 'Plafond Entree / Hal',
+  ceiling_badkamer: 'Plafond Badkamer (wanden betegeld)',
+  ceiling_toilet: 'Plafond Toilet (wanden betegeld)',
+  ceiling_techniek: 'Plafond Techniek / Wasruimte',
+};
+
 /**
  * Build an interior paintable wall face with optional rectangular cutouts (windows/doors)
  */
@@ -41,15 +60,20 @@ function createPaintableWallSegment(x0, z0, x1, z1, y0, y1, material, paintZone,
   }
   const mesh = new THREE.Mesh(geom, material);
   mesh.position.set((x0 + x1) * 0.5, (y0 + y1) * 0.5, (z0 + z1) * 0.5);
-  const angle = Math.atan2(dz, dx);
-  // Default PlaneGeometry faces +Z; rotating around Y by -angle makes it face +Z if dx>0,dz=0
-  mesh.rotation.y = -angle + (normalSign < 0 ? Math.PI : 0);
+  // Default PlaneGeometry faces +Z:
+  //   X-running walls (|dx| >= |dz|): +Z when normalSign >= 0, -Z when normalSign < 0
+  //   Z-running walls (|dz| >  |dx|): +X when normalSign >= 0 (+PI/2), -X when normalSign < 0 (-PI/2)
+  if (Math.abs(dx) >= Math.abs(dz)) {
+    mesh.rotation.y = normalSign >= 0 ? 0 : Math.PI;
+  } else {
+    mesh.rotation.y = normalSign >= 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+  }
   mesh.receiveShadow = true;
   mesh.castShadow = true;
   mesh.userData = {
     interactiveType: 'wall',
     paintZone,
-    label: `Wand (${paintZone.replace('wall_', '').replace(/_/g, ' ')})`,
+    label: WALL_ZONE_LABELS[paintZone] || `Wand (${paintZone.replace('wall_', '').replace(/_/g, ' ')})`,
   };
   return mesh;
 }
@@ -83,6 +107,7 @@ export function buildShellAndDoors(mats) {
   const interactives = [];
   const animatedDoors = new Map();
   const solarScreens = {};
+  let balconyDoorLeafGroup = null;
 
   const H = B72_META.ceilingHeight;
   const doorH = B72_META.interiorDoorHeight;
@@ -121,22 +146,34 @@ export function buildShellAndDoors(mats) {
     return b;
   };
 
-  // West exterior wall (x: -0.28..0.00) with cutout for square 1147+vl. kitchen window (z: 0.625..1.475, y: 1.147..2.050)
-  addCore(-0.280, 0.000, 0, H, -0.280, 0.625, mats.blokB1Brick);
-  addCore(-0.280, 0.000, 0, 1.147, 0.625, 1.475, mats.blokB1Brick);
-  addCore(-0.280, 0.000, 2.050, H, 0.625, 1.475, mats.blokB1Brick);
-  addCore(-0.280, 0.000, 0, H, 1.475, 4.930, mats.blokB1Brick);
+  // West exterior wall (x: -0.28..0.00): split outer brick leaf (-0.28..-0.165) from inner structural leaf (-0.165..0.00)
+  // with cutout for square 1147+vl. kitchen window (z: 0.625..1.475, y: 1.147..2.050)
+  addCore(-0.280, -0.165, 0, H, -0.280, 0.625, mats.blokB1Brick);
+  addCore(-0.165, 0.000, 0, H, -0.280, 0.625, coreMat);
+  addCore(-0.280, -0.165, 0, 1.147, 0.625, 1.475, mats.blokB1Brick);
+  addCore(-0.165, 0.000, 0, 1.147, 0.625, 1.475, coreMat);
+  addCore(-0.280, -0.165, 2.050, H, 0.625, 1.475, mats.blokB1Brick);
+  addCore(-0.165, 0.000, 2.050, H, 0.625, 1.475, coreMat);
+  addCore(-0.280, -0.165, 0, H, 1.475, 4.930, mats.blokB1Brick);
+  addCore(-0.165, 0.000, 0, H, 1.475, 4.785, coreMat);
   // Roof parapet soldier-course brick band above B72 (top floor of Blok B1!)
   addCore(-0.300, 0.020, H, H + 0.42, -0.300, 4.950, mats.blokB1Brick);
   addCore(-0.300, 7.850, H, H + 0.42, 4.630, 4.950, mats.blokB1Brick);
 
-  // South exterior courtyard facade (z: 4.650..4.930) split around Living pui (1.150..3.420) & Bedroom window (5.060..7.210)
-  addCore(-0.280, 1.150, 0, H, 4.650, 4.930, mats.blokB1Brick);
-  addCore(1.150, 3.420, 2.400, H, 4.650, 4.930, mats.blokB1Brick);
-  addCore(3.420, 5.060, 0, H, 4.650, 4.930, mats.blokB1Brick);
-  addCore(5.060, 7.210, 0, 0.147, 4.650, 4.930, mats.blokB1Brick);
-  addCore(5.060, 7.210, 2.400, H, 4.650, 4.930, mats.blokB1Brick);
-  addCore(7.210, 7.830, 0, H, 4.650, 4.930, mats.blokB1Brick);
+  // South exterior courtyard facade (z: 4.650..4.930): split outer brick leaf (4.785..4.930) from inner core leaf (4.650..4.785)
+  // around Living pui (1.150..3.420) & Bedroom window (5.060..7.210)
+  addCore(-0.165, 1.150, 0, H, 4.785, 4.930, mats.blokB1Brick);
+  addCore(0.000, 1.150, 0, H, 4.650, 4.785, coreMat);
+  addCore(1.150, 3.420, 2.400, H, 4.785, 4.930, mats.blokB1Brick);
+  addCore(1.150, 3.420, 2.400, H, 4.650, 4.785, coreMat);
+  addCore(3.420, 5.060, 0, H, 4.785, 4.930, mats.blokB1Brick);
+  addCore(3.420, 5.060, 0, H, 4.650, 4.785, coreMat);
+  addCore(5.060, 7.210, 0, 0.147, 4.785, 4.930, mats.blokB1Brick);
+  addCore(5.060, 7.210, 0, 0.147, 4.650, 4.785, coreMat);
+  addCore(5.060, 7.210, 2.400, H, 4.785, 4.930, mats.blokB1Brick);
+  addCore(5.060, 7.210, 2.400, H, 4.650, 4.785, coreMat);
+  addCore(7.210, 7.830, 0, H, 4.785, 4.930, mats.blokB1Brick);
+  addCore(7.210, 7.580, 0, H, 4.650, 4.785, coreMat);
 
   // North & East structural perimeter walls
   addCore(-0.280, 2.160, 0, H, -0.280, 0.000); // Behind kitchen left
@@ -145,7 +182,7 @@ export function buildShellAndDoors(mats) {
   addCore(3.735, 4.665, doorH, H, -2.980, -2.780); // Above front door
   addCore(4.665, 7.830, 0, H, -2.980, -2.780); // North of Toilet & shaft
   addCore(5.950, 7.580, 0, H, -2.780, -2.080); // Techniek North structural shaft
-  addCore(7.580, 7.830, 0, H, -2.980, 4.930);  // Continuous East party wall
+  addCore(7.580, 7.830, 0, H, -2.980, 4.785);  // Continuous East party wall (butts cleanly into South brick veneer)
 
   // Interior partition wall cores (visible in Dollhouse top-down cutaway!)
   addCore(2.160, 3.550, 0, H, -0.100, 0.000); // Badkamer South / Kitchen North
@@ -176,7 +213,7 @@ export function buildShellAndDoors(mats) {
   addCore(4.600, 4.700, 0, H, 0.500, 4.650);
 
   // =========================================================================
-  // 3. INDIVIDUALLY PAINTABLE INTERIOR WALL FACES (0.002 m proud of core)
+  // 3. INDIVIDUALLY PAINTABLE INTERIOR WALL FACES (0.003 m proud of core)
   // =========================================================================
   const addPaintWall = (x0, z0, x1, z1, y0, y1, zone, sign = 1) => {
     const m = createPaintableWallSegment(x0, z0, x1, z1, y0, y1, mats.getWallMaterial(zone), zone, sign);
@@ -187,36 +224,36 @@ export function buildShellAndDoors(mats) {
   };
 
   // Woonkamer / Keuken walls
-  addPaintWall(0.000, 0.002, 3.480, 0.002, 0, H, 'wall_kitchen_north', 1);
-  addPaintWall(3.482, 0.000, 3.482, 0.500, 0, H, 'wall_kitchen_north', -1);
-  addPaintWall(3.480, 0.502, 3.575, 0.502, 0, H, 'wall_kitchen_north', 1);
-  addPaintWall(3.575, 0.502, 4.505, 0.502, doorH, H, 'wall_kitchen_north', 1);
-  addPaintWall(4.505, 0.502, 4.600, 0.502, 0, H, 'wall_kitchen_north', 1);
+  addPaintWall(0.000, 0.003, 3.480, 0.003, 0, H, 'wall_kitchen_north', 1);
+  addPaintWall(3.477, 0.000, 3.477, 0.500, 0, H, 'wall_kitchen_north', -1);
+  addPaintWall(3.480, 0.503, 3.575, 0.503, 0, H, 'wall_kitchen_north', 1);
+  addPaintWall(3.575, 0.503, 4.505, 0.503, doorH, H, 'wall_kitchen_north', 1);
+  addPaintWall(4.505, 0.503, 4.600, 0.503, 0, H, 'wall_kitchen_north', 1);
 
   // West wall of Woonkamer (TV wall + around 1147+vl. square window)
-  addPaintWall(0.002, 0.000, 0.002, 0.625, 0, H, 'wall_living_west', 1);
-  addPaintWall(0.002, 0.625, 0.002, 1.475, 0, 1.147, 'wall_living_west', 1);
-  addPaintWall(0.002, 0.625, 0.002, 1.475, 2.050, H, 'wall_living_west', 1);
-  addPaintWall(0.002, 1.475, 0.002, 4.650, 0, H, 'wall_living_west', 1);
+  addPaintWall(0.003, 0.000, 0.003, 0.625, 0, H, 'wall_living_west', 1);
+  addPaintWall(0.003, 0.625, 0.003, 1.475, 0, 1.147, 'wall_living_west', 1);
+  addPaintWall(0.003, 0.625, 0.003, 1.475, 2.050, H, 'wall_living_west', 1);
+  addPaintWall(0.003, 1.475, 0.003, 4.650, 0, H, 'wall_living_west', 1);
 
   // South wall of Woonkamer
-  addPaintWall(0.000, 4.648, 1.150, 4.648, 0, H, 'wall_living_south', -1);
-  addPaintWall(1.150, 4.648, 3.420, 4.648, 2.400, H, 'wall_living_south', -1);
-  addPaintWall(3.420, 4.648, 4.600, 4.648, 0, H, 'wall_living_south', -1);
+  addPaintWall(0.000, 4.647, 1.150, 4.647, 0, H, 'wall_living_south', -1);
+  addPaintWall(1.150, 4.647, 3.420, 4.647, 2.400, H, 'wall_living_south', -1);
+  addPaintWall(3.420, 4.647, 4.600, 4.647, 0, H, 'wall_living_south', -1);
 
   // East wall of Woonkamer (180 cm Sofa & Surround wall)
-  addPaintWall(4.598, 0.500, 4.598, 4.650, 0, H, 'wall_living_east', -1);
+  addPaintWall(4.597, 0.500, 4.597, 4.650, 0, H, 'wall_living_east', -1);
 
   // Slaapkamer walls
-  addPaintWall(4.700, 0.502, 4.750, 0.502, 0, H, 'wall_bedroom_north', 1);
-  addPaintWall(4.750, 0.502, 5.680, 0.502, doorH, H, 'wall_bedroom_north', 1);
-  addPaintWall(5.680, 0.502, 7.580, 0.502, 0, H, 'wall_bedroom_north', 1);
-  addPaintWall(7.578, 0.500, 7.578, 4.650, 0, H, 'wall_bedroom_east', -1); // Bed headboard wall
-  addPaintWall(4.702, 0.500, 4.702, 4.650, 0, H, 'wall_bedroom_west', 1);  // Media wall
-  addPaintWall(4.700, 4.648, 5.060, 4.648, 0, H, 'wall_bedroom_south', -1);
-  addPaintWall(5.060, 4.648, 7.210, 4.648, 0, 0.147, 'wall_bedroom_south', -1);
-  addPaintWall(5.060, 4.648, 7.210, 4.648, 2.400, H, 'wall_bedroom_south', -1);
-  addPaintWall(7.210, 4.648, 7.580, 4.648, 0, H, 'wall_bedroom_south', -1);
+  addPaintWall(4.700, 0.503, 4.750, 0.503, 0, H, 'wall_bedroom_north', 1);
+  addPaintWall(4.750, 0.503, 5.680, 0.503, doorH, H, 'wall_bedroom_north', 1);
+  addPaintWall(5.680, 0.503, 7.580, 0.503, 0, H, 'wall_bedroom_north', 1);
+  addPaintWall(7.577, 0.500, 7.577, 4.650, 0, H, 'wall_bedroom_east', -1); // Bed headboard wall
+  addPaintWall(4.703, 0.500, 4.703, 4.650, 0, H, 'wall_bedroom_west', 1);  // Media wall
+  addPaintWall(4.700, 4.647, 5.060, 4.647, 0, H, 'wall_bedroom_south', -1);
+  addPaintWall(5.060, 4.647, 7.210, 4.647, 0, 0.147, 'wall_bedroom_south', -1);
+  addPaintWall(5.060, 4.647, 7.210, 4.647, 2.400, H, 'wall_bedroom_south', -1);
+  addPaintWall(7.210, 4.647, 7.580, 4.647, 0, H, 'wall_bedroom_south', -1);
 
   // Hal walls
   const halZone = 'wall_hal';
@@ -228,44 +265,57 @@ export function buildShellAndDoors(mats) {
   mats.getWallMaterial('wall_bedroom_south', '#DFDDD5');
   mats.getWallMaterial('wall_techniek', '#E5E4DF');
 
-  addPaintWall(3.552, -2.750, 3.552, -1.760, 0, H, halZone, 1);
-  addPaintWall(3.552, -1.760, 3.552, -0.880, doorH, H, halZone, 1);
-  addPaintWall(3.552, -0.880, 3.552, 0.400, 0, H, halZone, 1);
-  addPaintWall(3.550, -2.778, 3.735, -2.778, 0, H, halZone, 1);
-  addPaintWall(3.735, -2.778, 4.665, -2.778, doorH, H, halZone, 1);
-  addPaintWall(4.665, -2.778, 4.860, -2.778, 0, H, halZone, 1);
-  addPaintWall(4.858, -2.780, 4.858, -2.440, 0, H, halZone, -1);
-  addPaintWall(4.858, -2.440, 4.858, -1.600, doorH, H, halZone, -1);
-  addPaintWall(4.858, -1.600, 4.858, -0.800, 0, H, halZone, -1);
-  addPaintWall(4.860, -0.798, 5.000, -0.798, 0, H, halZone, 1);
-  addPaintWall(5.000, -0.798, 5.780, -0.798, 2.115, H, halZone, 1);
-  addPaintWall(5.780, -0.798, 5.850, -0.798, 0, H, halZone, 1);
-  addPaintWall(5.848, -0.800, 5.848, -0.690, 0, H, halZone, -1);
-  addPaintWall(5.848, -0.690, 5.848, 0.190, doorH, H, halZone, -1);
-  addPaintWall(5.848, 0.190, 5.848, 0.400, 0, H, halZone, -1);
-  addPaintWall(3.550, 0.398, 3.575, 0.398, 0, H, halZone, -1);
-  addPaintWall(3.575, 0.398, 4.505, 0.398, doorH, H, halZone, -1);
-  addPaintWall(4.505, 0.398, 4.750, 0.398, 0, H, halZone, -1);
-  addPaintWall(4.750, 0.398, 5.680, 0.398, doorH, H, halZone, -1);
-  addPaintWall(5.680, 0.398, 5.850, 0.398, 0, H, halZone, -1);
+  addPaintWall(3.553, -2.780, 3.553, -1.760, 0, H, halZone, 1);
+  addPaintWall(3.553, -1.760, 3.553, -0.880, doorH, H, halZone, 1);
+  addPaintWall(3.553, -0.880, 3.553, 0.400, 0, H, halZone, 1);
+  addPaintWall(3.550, -2.777, 3.735, -2.777, 0, H, halZone, 1);
+  addPaintWall(3.735, -2.777, 4.665, -2.777, doorH, H, halZone, 1);
+  addPaintWall(4.665, -2.777, 4.860, -2.777, 0, H, halZone, 1);
+  addPaintWall(4.857, -2.780, 4.857, -2.440, 0, H, halZone, -1);
+  addPaintWall(4.857, -2.440, 4.857, -1.600, doorH, H, halZone, -1);
+  addPaintWall(4.857, -1.600, 4.857, -0.800, 0, H, halZone, -1);
+  addPaintWall(4.860, -0.797, 5.000, -0.797, 0, H, halZone, 1);
+  addPaintWall(5.000, -0.797, 5.780, -0.797, 2.115, H, halZone, 1);
+  addPaintWall(5.780, -0.797, 5.850, -0.797, 0, H, halZone, 1);
+  addPaintWall(5.847, -0.800, 5.847, -0.690, 0, H, halZone, -1);
+  addPaintWall(5.847, -0.690, 5.847, 0.190, doorH, H, halZone, -1);
+  addPaintWall(5.847, 0.190, 5.847, 0.400, 0, H, halZone, -1);
+  addPaintWall(3.550, 0.397, 3.575, 0.397, 0, H, halZone, -1);
+  addPaintWall(3.575, 0.397, 4.505, 0.397, doorH, H, halZone, -1);
+  addPaintWall(4.505, 0.397, 4.750, 0.397, 0, H, halZone, -1);
+  addPaintWall(4.750, 0.397, 5.680, 0.397, doorH, H, halZone, -1);
+  addPaintWall(5.680, 0.397, 5.850, 0.397, 0, H, halZone, -1);
 
   // Techniekruimte interior faces
-  addPaintWall(5.950, -2.078, 7.580, -2.078, 0, H, 'wall_techniek', 1);
-  addPaintWall(7.578, -2.080, 7.578, 0.400, 0, H, 'wall_techniek', -1);
-  addPaintWall(5.950, 0.398, 7.580, 0.398, 0, H, 'wall_techniek', -1);
-  addPaintWall(5.952, -2.080, 5.952, -0.690, 0, H, 'wall_techniek', 1);
-  addPaintWall(5.952, -0.690, 5.952, 0.190, doorH, H, 'wall_techniek', 1);
-  addPaintWall(5.952, 0.190, 5.952, 0.400, 0, H, 'wall_techniek', 1);
+  addPaintWall(5.950, -2.077, 7.580, -2.077, 0, H, 'wall_techniek', 1);
+  addPaintWall(7.577, -2.080, 7.577, 0.400, 0, H, 'wall_techniek', -1);
+  addPaintWall(5.950, 0.397, 7.580, 0.397, 0, H, 'wall_techniek', -1);
+  addPaintWall(5.953, -2.080, 5.953, -0.690, 0, H, 'wall_techniek', 1);
+  addPaintWall(5.953, -0.690, 5.953, 0.190, doorH, H, 'wall_techniek', 1);
+  addPaintWall(5.953, 0.190, 5.953, 0.400, 0, H, 'wall_techniek', 1);
 
   // =========================================================================
   // 4. WINDOW REVEALS (DAGKANTEN), MAHONIEBRUIN FRAMES, SILLS & SOLAR SCREENS
   // =========================================================================
-  const revealMat = mats.ceilingPlaster;
+  const addRevealBox = (x0, x1, y0, y1, z0, z1, zone) => {
+    const b = createSolidBox(x0, x1, y0, y1, z0, z1, mats.getWallMaterial(zone), false);
+    if (b) {
+      b.userData = {
+        interactiveType: 'wall',
+        paintZone: zone,
+        label: WALL_ZONE_LABELS[zone] || `Dagkant (${zone})`,
+      };
+      root.add(b);
+      interactives.push(b);
+    }
+    return b;
+  };
+
   // 4A. West Kitchen Square Window (z: 0.625..1.475, y: 1.147..2.050, x: -0.28..0.00)
-  root.add(createSolidBox(-0.16, 0.002, 1.140, 1.147, 0.625, 1.475, revealMat, false));
-  root.add(createSolidBox(-0.16, 0.002, 2.050, 2.058, 0.625, 1.475, revealMat, false));
-  root.add(createSolidBox(-0.16, 0.002, 1.147, 2.050, 0.618, 0.625, revealMat, false));
-  root.add(createSolidBox(-0.16, 0.002, 1.147, 2.050, 1.475, 1.482, revealMat, false));
+  addRevealBox(-0.145, 0.003, 1.143, 1.150, 0.622, 1.478, 'wall_living_west');
+  addRevealBox(-0.145, 0.003, 2.047, 2.054, 0.622, 1.478, 'wall_living_west');
+  addRevealBox(-0.145, 0.003, 1.147, 2.050, 0.621, 0.628, 'wall_living_west');
+  addRevealBox(-0.145, 0.003, 1.147, 2.050, 1.472, 1.479, 'wall_living_west');
   // Kunststeen vensterbank (sill projecting 35 mm into kitchen aisle)
   root.add(createSolidBox(-0.14, 0.035, 1.127, 1.149, 0.595, 1.505, mats.stoneSill));
   // Mahoniebruin aluminum outer frame + HR++ glass
@@ -285,10 +335,10 @@ export function buildShellAndDoors(mats) {
   root.add(westGlass);
 
   // 4B. Living Room South Glazing Assembly (x: 1.150..3.420, y: 0.0..2.400, z: 4.65..4.93)
-  // Plastered interior reveals
-  root.add(createSolidBox(1.142, 1.150, 0, 2.400, 4.650, 4.800, revealMat, false));
-  root.add(createSolidBox(3.420, 3.428, 0, 2.400, 4.650, 4.800, revealMat, false));
-  root.add(createSolidBox(1.150, 3.420, 2.400, 2.408, 4.650, 4.800, revealMat, false));
+  // Paintable interior reveals
+  addRevealBox(1.145, 1.153, 0, 2.400, 4.647, 4.765, 'wall_living_south');
+  addRevealBox(3.417, 3.425, 0, 2.400, 4.647, 4.765, 'wall_living_south');
+  addRevealBox(1.145, 3.425, 2.397, 2.405, 4.647, 4.765, 'wall_living_south');
   // Outer Mahoniebruin frame + center mullion at x = 2.100 (left leaf is animated door_balkon, right leaf is fixed glass)
   addFrameRect(1.150, 3.420, 0.00, 2.400, 4.760, 4.830, 0.055);
   root.add(createSolidBox(2.072, 2.128, 0.055, 2.345, 4.760, 4.830, mats.mahonieFrame));
@@ -297,9 +347,9 @@ export function buildShellAndDoors(mats) {
   root.add(createSolidBox(2.128, 3.365, 0.055, 2.280, 4.790, 4.802, mats.clearArchitecturalGlass, false));
 
   // 4C. Bedroom South Panorama Window (x: 5.060..7.210, y: 0.147..2.400)
-  root.add(createSolidBox(5.052, 5.060, 0.147, 2.400, 4.650, 4.800, revealMat, false));
-  root.add(createSolidBox(7.210, 7.218, 0.147, 2.400, 4.650, 4.800, revealMat, false));
-  root.add(createSolidBox(5.060, 7.210, 2.400, 2.408, 4.650, 4.800, revealMat, false));
+  addRevealBox(5.055, 5.063, 0.147, 2.400, 4.647, 4.765, 'wall_bedroom_south');
+  addRevealBox(7.207, 7.215, 0.147, 2.400, 4.647, 4.765, 'wall_bedroom_south');
+  addRevealBox(5.055, 7.215, 2.397, 2.405, 4.647, 4.765, 'wall_bedroom_south');
   // Low kunststeen vensterbank at y = 0.147 m!
   root.add(createSolidBox(5.030, 7.240, 0.127, 0.149, 4.615, 4.790, mats.stoneSill));
   addFrameRect(5.060, 7.210, 0.147, 2.400, 4.760, 4.830, 0.055);
@@ -398,7 +448,7 @@ export function buildShellAndDoors(mats) {
       : mats.doorWhiteLion;
 
     const fThick = 0.045;
-    const fDepth = 0.115;
+    const fDepth = d.id === 'door_balkon' ? 0.070 : 0.115;
 
     if (d.wallAxis === 'x') {
       // Frame jambs & lintel (NO bovenlicht transom on upgraded 2315 mm doors!)
@@ -434,6 +484,9 @@ export function buildShellAndDoors(mats) {
 
     // Build door leaf inside local group oriented along +U (width) and +Y (height)
     const leafGroup = new THREE.Group();
+    if (d.id === 'door_balkon') {
+      balconyDoorLeafGroup = leafGroup;
+    }
     if (d.wallAxis === 'z') {
       leafGroup.rotation.y = -Math.PI / 2; // local +X maps to +Z!
     }
@@ -555,13 +608,50 @@ export function buildShellAndDoors(mats) {
   // =========================================================================
   // 7. CEILING WITH PHYSICAL 4 mm V-NADEN SLAB GROOVES & MV VALVES
   // =========================================================================
-  // Main apartment ceiling slab (cutaway toggleable in Dollhouse view). MUST cast shadows: otherwise the
-  // sun leaks straight through the roof into the windowless bathroom, toilet, hall and techniekruimte.
-  ceilingGroup.add(createSolidBox(-0.10, 7.65, H, H + 0.18, -2.85, 4.75, mats.ceilingPlaster, true));
-  // Breedplaat V-naden seams running North-South at x = 1.20, 3.60, 6.00
-  const vSeamMat = new THREE.MeshStandardMaterial({ color: 0xd0cfc9, roughness: 0.95 });
+  // Main apartment structural roof slab (cutaway toggleable in Dollhouse view). Raised 3 mm above H so it
+  // blocks 100% of sunlight leak without coplanar interference against the paintable ceiling planes below.
+  ceilingGroup.add(createSolidBox(-0.10, 7.65, H + 0.003, H + 0.18, -2.85, 4.75, coreMat, true));
+
+  // Individually paintable downward-facing (-Y) ceiling planes for every room (incl. untiled Bathroom & Toilet ceilings)
+  const addPaintCeiling = (xMin, xMax, zMin, zMax, zoneId) => {
+    const w = xMax - xMin;
+    const d = zMax - zMin;
+    const geom = new THREE.PlaneGeometry(w, d);
+    geom.rotateX(Math.PI / 2); // Faces straight down (-Y) toward the room
+    const uv = geom.attributes.uv;
+    for (let i = 0; i < uv.count; i++) {
+      uv.setXY(i, uv.getX(i) * (w / 1.5), uv.getY(i) * (d / 1.5));
+    }
+    const mesh = new THREE.Mesh(geom, mats.getWallMaterial(zoneId, '#F6F6F3', 0.90));
+    mesh.position.set((xMin + xMax) * 0.5, H - 0.001, (zMin + zMax) * 0.5);
+    mesh.receiveShadow = true;
+    mesh.userData = {
+      interactiveType: 'wall',
+      paintZone: zoneId,
+      label: WALL_ZONE_LABELS[zoneId] || `Plafond (${zoneId})`,
+    };
+    ceilingGroup.add(mesh);
+    interactives.push(mesh);
+    return mesh;
+  };
+  addPaintCeiling(0.000, 3.480, 0.000, 4.650, 'ceiling_woonkamer');
+  addPaintCeiling(3.480, 4.600, 0.500, 4.650, 'ceiling_woonkamer');
+  addPaintCeiling(4.600, 7.580, 0.500, 4.650, 'ceiling_slaapkamer');
+  addPaintCeiling(3.450, 4.930, -2.780, -0.800, 'ceiling_hal');
+  addPaintCeiling(3.450, 5.950, -0.800, 0.500, 'ceiling_hal');
+  addPaintCeiling(2.160, 3.450, -2.750, 0.000, 'ceiling_badkamer');
+  addPaintCeiling(4.930, 5.850, -2.780, -1.510, 'ceiling_toilet');
+  addPaintCeiling(5.950, 7.580, -2.080, 0.500, 'ceiling_techniek');
+
+  // Breedplaat V-naden seams running North-South at x = 1.20, 3.60, 6.00 (subtle translucent shadow strips
+  // so grooves naturally tint over ANY chosen ceiling paint color!)
+  const vSeamMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.15, depthWrite: false });
   for (const vx of [1.20, 3.60, 6.00]) {
-    ceilingGroup.add(createSolidBox(vx - 0.004, vx + 0.004, H - 0.003, H + 0.001, -2.75, 4.65, vSeamMat, false));
+    const seamGeom = new THREE.PlaneGeometry(0.008, 7.40);
+    seamGeom.rotateX(Math.PI / 2);
+    const seamMesh = new THREE.Mesh(seamGeom, vSeamMat);
+    seamMesh.position.set(vx, H - 0.002, 0.95);
+    ceilingGroup.add(seamMesh);
   }
   // White powder-coated MV mechanical ventilation ceiling discs + Hal smoke detector
   const mvPositions = [
@@ -708,6 +798,7 @@ export function buildShellAndDoors(mats) {
     interactives,
     animatedDoors,
     solarScreens,
+    balconyDoorLeafGroup,
     toggleDoor(doorId) {
       const entry = animatedDoors.get(doorId);
       if (!entry) return false;

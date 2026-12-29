@@ -1,6 +1,6 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { ROOMS } from '../bim/b72_asbuilt_schema.js';
-import { WALL_SWATCHES, TILE_PRESETS } from '../materials/pbr_library.js';
+import { WALL_SWATCHES, TILE_PRESETS, WINDOW_DRESSING_SWATCHES } from '../materials/pbr_library.js';
 import { SOFA_SWATCHES, CLOSET_FINISHES } from '../builders/furniture_and_closets.js';
 
 /**
@@ -27,8 +27,8 @@ function bindRangeSlider(slider, onInput) {
  */
 export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms, furniture, lighting, controls }) {
   const appState = {
-    wallTarget: 'all',
-    wallSheen: 0.86,
+    wallTarget: 'all_walls',
+    wallSheen: 0.88,
     kitchenVariant: 'winecooler',
     backsplashMode: 'paint',
     underCabLed: 1.0,
@@ -39,6 +39,8 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     vanityFinish: 'nebraska_eiken',
     tapFinish: 'chrome',
     radiatorFinish: 'white',
+    laundryLayout: 'elevated_side_by_side',
+    laundryFinish: 'white_lion',
     solarScreenPct: 0,
     selectedFurnitureId: 'sofa_180',
   };
@@ -126,14 +128,42 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   const wallTargetSelect = document.getElementById('wall-target-select');
   const wallSwatchContainer = document.getElementById('wall-swatches');
   const customWallColorInput = document.getElementById('wall-custom-hex');
+  const btnPaintBrush = document.getElementById('btn-paint-brush');
+
+  function syncWallColorUiToZone(zoneId) {
+    let hex = customWallColorInput.value;
+    if (zoneId === 'all' || zoneId === 'all_walls' || zoneId === 'all_walls_ceilings') {
+      hex = mats.getWallMaterial('wall_living_west').userData.hex || '#B5BCB0';
+    } else if (zoneId === 'all_ceilings') {
+      hex = mats.getWallMaterial('ceiling_woonkamer').userData.hex || '#F6F6F3';
+    } else {
+      hex = mats.getWallMaterial(zoneId).userData.hex || hex;
+    }
+    customWallColorInput.value = hex;
+    Array.from(wallSwatchContainer.children).forEach((el) => {
+      el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === hex.toLowerCase());
+    });
+  }
 
   wallTargetSelect.addEventListener('change', () => {
     appState.wallTarget = wallTargetSelect.value;
+    syncWallColorUiToZone(appState.wallTarget);
   });
 
-  function applyPaintHex(hex) {
+  function syncPaintBrushButton(tool) {
+    const on = tool === 'paint_pick';
+    btnPaintBrush.classList.toggle('is-active', on);
+    btnPaintBrush.setAttribute('aria-pressed', on ? 'true' : 'false');
+    btnPaintBrush.textContent = on ? 'Schilderkwast-modus [R]: Aan' : 'Schilderkwast-modus [R]: Uit';
+  }
+  btnPaintBrush.addEventListener('click', () => {
+    controls.setTool(controls.player.tool === 'paint_pick' ? 'interact' : 'paint_pick');
+  });
+
+  function applyPaintHex(hex, targetOverride = null) {
+    const target = targetOverride ?? appState.wallTarget;
     customWallColorInput.value = hex;
-    mats.setWallColor(appState.wallTarget, hex, appState.wallSheen);
+    mats.setWallColor(target, hex, appState.wallSheen);
     Array.from(wallSwatchContainer.children).forEach((el) => {
       el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === hex.toLowerCase());
     });
@@ -162,7 +192,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 4. TAB 2 — BRUYNZEEL KITCHEN & WINE-COOLER STUDIO
+  // 4. TAB 2 — BRUYNZEEL KITCHEN & WINE COOLER STUDIO
   // =========================================================================
   document.querySelectorAll('[data-kitchen-variant]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -188,7 +218,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 5. TAB 3 — CLOSET, SOFA, TV & CLEARANCE PLANNER
+  // 5. TAB 3 — CLOSET, WINDOW DRESSING, LAUNDRY UNIT, SOFA, TV & CLEARANCE PLANNER
   // =========================================================================
   const clearanceBox = document.getElementById('clearance-readout');
   function refreshClearances() {
@@ -201,6 +231,72 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     `).join('');
   }
   refreshClearances();
+
+  // Window Dressing (Plisségordijnen & Wave Inbetweens)
+  const winTypeBtns = Array.from(document.querySelectorAll('[data-window-type]'));
+  const plissePosBtns = Array.from(document.querySelectorAll('[data-plisse-pos]'));
+  const winSwatchBox = document.getElementById('window-dressing-swatches');
+  const winColorInput = document.getElementById('window-dressing-hex');
+
+  function applyWindowDressingHex(hex) {
+    winColorInput.value = hex;
+    furniture.updateConfig({ windowDressingHex: hex });
+    Array.from(winSwatchBox.children).forEach((el) => {
+      el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === hex.toLowerCase());
+    });
+  }
+
+  WINDOW_DRESSING_SWATCHES.forEach((sw, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `swatch-btn${i === 0 ? ' is-selected' : ''}`;
+    btn.dataset.hex = sw.hex;
+    btn.title = sw.name;
+    btn.innerHTML = `<span class="swatch-chip" style="background:${sw.hex}"></span><span class="swatch-name">${sw.name}</span>`;
+    btn.addEventListener('click', () => applyWindowDressingHex(sw.hex));
+    winSwatchBox.appendChild(btn);
+  });
+  winColorInput.addEventListener('input', () => applyWindowDressingHex(winColorInput.value));
+
+  winTypeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      winTypeBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      const t = btn.dataset.windowType;
+      furniture.updateConfig({ windowDressingType: t, showCurtains: t !== 'none' });
+    });
+  });
+
+  plissePosBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      plissePosBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      furniture.updateConfig({ plissePosition: btn.dataset.plissePos });
+    });
+  });
+
+  // Techniekruimte Laundry & Storage Wall Unit
+  const laundryLayoutBtns = Array.from(document.querySelectorAll('[data-laundry-layout]'));
+  const laundryFinishSelect = document.getElementById('laundry-finish-select');
+  CLOSET_FINISHES.forEach((cf) => {
+    const opt = document.createElement('option');
+    opt.value = cf.id;
+    opt.textContent = cf.name;
+    laundryFinishSelect.appendChild(opt);
+  });
+  laundryFinishSelect.value = appState.laundryFinish;
+  laundryFinishSelect.addEventListener('change', () => {
+    appState.laundryFinish = laundryFinishSelect.value;
+    wetrooms.setLaundryUnit(appState.laundryLayout, appState.laundryFinish);
+  });
+  laundryLayoutBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      laundryLayoutBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      appState.laundryLayout = btn.dataset.laundryLayout;
+      wetrooms.setLaundryUnit(appState.laundryLayout, appState.laundryFinish);
+    });
+  });
 
   // Sofa Upholstery Swatches
   const sofaSwatchBox = document.getElementById('sofa-swatches');
@@ -275,9 +371,10 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     });
   });
 
-  // Optional Furniture Checkboxes
+  // Optional Furniture & Window Dressing Checkboxes
   const bindToggleCheckbox = (id, key) => {
     const el = document.getElementById(id);
+    if (!el) return;
     el.addEventListener('change', () => {
       furniture.updateConfig({ [key]: el.checked });
       refreshClearances();
@@ -286,7 +383,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   bindToggleCheckbox('chk-dining-table', 'showDiningTable');
   bindToggleCheckbox('chk-surround-spk', 'showSurroundSpeakers');
   bindToggleCheckbox('chk-bedroom-desk', 'showBedroomDesk');
-  bindToggleCheckbox('chk-curtains', 'showCurtains');
+  bindToggleCheckbox('chk-plisse-kitchen', 'plisseOnKitchenWindow');
   bindToggleCheckbox('chk-curtains-closed', 'curtainClosed');
 
   // Nudge & 15-deg Rotate Pad for Selected Furniture
@@ -450,13 +547,31 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
       kitchen.setKitchenVariant(appState.kitchenVariant);
       kitchen.setBacksplashMode(appState.backsplashMode);
       wetrooms.setShowerScreen(appState.showerScreenStyle, appState.showerScreenWidth);
+      wetrooms.setLaundryUnit(appState.laundryLayout || 'elevated_side_by_side', appState.laundryFinish || 'white_lion');
+      laundryFinishSelect.value = appState.laundryFinish || 'white_lion';
+      laundryLayoutBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.laundryLayout === (appState.laundryLayout || 'elevated_side_by_side')));
       shell.setSolarScreenDrop((appState.solarScreenPct || 0) / 100);
       lighting.setScreenAttenuation((appState.solarScreenPct || 0) / 100);
     }
     if (data.furnitureState) {
       furniture.updateConfig(data.furnitureState);
+      const wt = data.furnitureState.windowDressingType || 'plisse';
+      winTypeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.windowType === wt));
+      const pp = data.furnitureState.plissePosition || 'privacy_tdbu';
+      plissePosBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.plissePos === pp));
+      if (data.furnitureState.windowDressingHex) {
+        winColorInput.value = data.furnitureState.windowDressingHex;
+        Array.from(winSwatchBox.children).forEach((el) => {
+          el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === data.furnitureState.windowDressingHex.toLowerCase());
+        });
+      }
+      const kChk = document.getElementById('chk-plisse-kitchen');
+      if (kChk && 'plisseOnKitchenWindow' in data.furnitureState) kChk.checked = Boolean(data.furnitureState.plisseOnKitchenWindow);
+      const cChk = document.getElementById('chk-curtains-closed');
+      if (cChk && 'curtainClosed' in data.furnitureState) cChk.checked = Boolean(data.furnitureState.curtainClosed);
       refreshClearances();
     }
+    syncWallColorUiToZone(appState.wallTarget);
     if (typeof data.timeOfDay === 'number') {
       timeSlider.value = String(data.timeOfDay);
       syncTimeSlider();
@@ -586,6 +701,18 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     // Kitchen Backwall & Peninsula highlight
     drawRect(0.0, 0.0, 3.48, 0.60, 'rgba(220, 222, 220, 0.55)', null);
     drawRect(0.0, 1.50, 2.466, 2.454, 'rgba(42, 44, 48, 0.85)', 'rgba(212,175,114,0.6)');
+    // Techniekruimte Laundry & Storage Wall Unit
+    drawRect(6.90, -0.93, 7.58, 0.39, 'rgba(240, 238, 232, 0.42)', 'rgba(212,175,114,0.65)');
+    // 4 Barstool footprints (when wine-cooler variant is active)
+    if (appState.kitchenVariant === 'winecooler') {
+      mapCtx.fillStyle = 'rgba(212, 175, 114, 0.72)';
+      for (const [sx, sz] of [[1.56, 1.535], [2.06, 1.535], [1.56, 2.419], [2.06, 2.419]]) {
+        const sp = mapToPx(sx, sz);
+        mapCtx.beginPath();
+        mapCtx.arc(sp.x, sp.y, 2.2, 0, Math.PI * 2);
+        mapCtx.fill();
+      }
+    }
     // Furniture footprints
     for (const item of furniture.movableItems.values()) {
       if (!item.group.visible) continue;
@@ -643,6 +770,11 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     }, durationMs);
   }
 
+  function friendlyZoneLabel(zoneId) {
+    const opt = Array.from(wallTargetSelect.options).find((o) => o.value === zoneId);
+    return opt ? opt.textContent : zoneId.replace(/^(wall|ceiling)_/, '').replace(/_/g, ' ');
+  }
+
   return {
     drawMinimap,
     toggleDrawer,
@@ -664,10 +796,11 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     },
     onToolChange(tool) {
       btnMeasure.classList.toggle('is-active', tool === 'measure');
+      syncPaintBrushButton(tool);
       if (tool === 'measure') {
         showToast('Laser Meetlint actief [M]: Klik op 2 punten in de kamer om afstand in mm te meten', 3600);
       } else if (tool === 'paint_pick') {
-        showToast('Wandkiezer actief [R]: Klik op een muur om die specifieke wand te schilderen', 3200);
+        showToast('Schilderkwast actief [R]: Klik op een wand of plafond om die direct te schilderen', 3400);
       }
     },
     onMeasureUpdate(info) {
@@ -681,14 +814,29 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     onSelectWallZone(zoneId) {
       wallTargetSelect.value = zoneId;
       appState.wallTarget = zoneId;
+      syncWallColorUiToZone(zoneId);
       toggleDrawer(true);
       selectTab(document.getElementById('tab-walls'), false);
-      showToast(`Geselecteerde wand: ${zoneId.replace('wall_', '').replace(/_/g, ' ')}`);
+      showToast(`Geselecteerd: ${friendlyZoneLabel(zoneId)}`);
+    },
+    onWallClick(zoneId, paintImmediately) {
+      wallTargetSelect.value = zoneId;
+      appState.wallTarget = zoneId;
+      if (paintImmediately) {
+        const hex = customWallColorInput.value;
+        applyPaintHex(hex, zoneId);
+        showToast(`Geschilderd (${hex}): ${friendlyZoneLabel(zoneId)}`);
+      } else {
+        syncWallColorUiToZone(zoneId);
+        toggleDrawer(true);
+        selectTab(document.getElementById('tab-walls'), false);
+        showToast(`Geselecteerd: ${friendlyZoneLabel(zoneId)} — kies een kleur of activeer Schilderkwast [R]`);
+      }
     },
     onSelectFurnitureItem(itemId) {
       furnTargetSelect.value = itemId;
       appState.selectedFurnitureId = itemId;
-      showToast(`Geselecteerd meubel: ${itemId} (verplaatsbaar onder tab Meubels & Kast)`);
+      showToast(`Geselecteerd meubel: ${itemId} (verplaatsbaar onder tab Meubels, Kast & Raam)`);
     },
   };
 }

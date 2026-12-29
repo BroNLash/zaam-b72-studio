@@ -179,8 +179,12 @@ export function setupPlayerAndControls(camera, domElement, scene, shell, furnitu
     } else if (ud.interactiveType === 'closet') {
       const open = furniture.toggleClosetOpen();
       callbacks?.onToast?.(`Kledingkastdeuren ${open ? 'geopend' : 'gesloten'}`);
-    } else if (ud.interactiveType === 'wall' && (player.tool === 'paint_pick' || player.mode === 'dollhouse')) {
-      callbacks?.onSelectWallZone?.(ud.paintZone);
+    } else if (ud.interactiveType === 'wall' && ud.paintZone) {
+      if (callbacks?.onWallClick) {
+        callbacks.onWallClick(ud.paintZone, player.tool === 'paint_pick');
+      } else {
+        callbacks?.onSelectWallZone?.(ud.paintZone);
+      }
     } else if (ud.interactiveType === 'furniture' && ud.itemId) {
       callbacks?.onSelectFurnitureItem?.(ud.itemId);
     } else if (ud.label) {
@@ -246,16 +250,30 @@ export function setupPlayerAndControls(camera, domElement, scene, shell, furnitu
 
   // Smooth click-drag look in FPS mode (so the user can either drag-look cleanly OR double-click to engage full PointerLock!)
   domElement.addEventListener('pointerdown', (e) => {
-    if (player.mode !== 'fps' || fpControls.isLocked) return;
-    if (e.button === 0) {
-      player.isDraggingLook = true;
+    if (e.button !== 0) return;
+    if (player.mode === 'dollhouse') {
       player.dragMovedPx = 0;
       player.lastPointerX = e.clientX;
       player.lastPointerY = e.clientY;
+      return;
     }
+    if (fpControls.isLocked) return;
+    player.isDraggingLook = true;
+    player.dragMovedPx = 0;
+    player.lastPointerX = e.clientX;
+    player.lastPointerY = e.clientY;
   });
 
   window.addEventListener('pointermove', (e) => {
+    if (player.mode === 'dollhouse') {
+      if (e.buttons & 1) {
+        player.dragMovedPx += Math.hypot(e.clientX - player.lastPointerX, e.clientY - player.lastPointerY);
+        player.lastPointerX = e.clientX;
+        player.lastPointerY = e.clientY;
+      }
+      updateRaycast(false, e.clientX, e.clientY);
+      return;
+    }
     if (player.mode === 'fps' && player.isDraggingLook && !fpControls.isLocked) {
       const dx = e.clientX - player.lastPointerX;
       const dy = e.clientY - player.lastPointerY;
@@ -287,8 +305,10 @@ export function setupPlayerAndControls(camera, domElement, scene, shell, furnitu
         triggerPrimaryAction();
       }
     } else if (player.mode === 'dollhouse' && e.target === domElement && e.button === 0) {
-      updateRaycast(false, e.clientX, e.clientY);
-      if (player.tool !== 'interact') triggerPrimaryAction();
+      if (player.dragMovedPx < 6) {
+        updateRaycast(false, e.clientX, e.clientY);
+        triggerPrimaryAction();
+      }
     }
   });
 
@@ -355,13 +375,13 @@ export function setupPlayerAndControls(camera, domElement, scene, shell, furnitu
 
     const presets = {
       hal: { x: 4.20, z: -2.10, yaw: 180, pitch: -4, name: 'Entree / Hal' },
-      keuken: { x: 3.35, z: 1.85, yaw: 68, pitch: -4, name: 'Bruynzeel Keuken & Wijnkoeler' },
+      keuken: { x: 3.78, z: 2.28, yaw: 75, pitch: -15, name: 'Bruynzeel Keuken (30 cm Wijnkoeler & 4 Barkrukken)' },
       woonkamer: { x: 3.85, z: 3.55, yaw: 90, pitch: -3, name: 'Woonkamer (180 cm Bank → TV)' },
       balkon: { x: 2.28, z: 6.15, yaw: 0, pitch: -2, name: 'Balkon Zuidgevel (Hofzijde)' },
       slaapkamer: { x: 5.25, z: 1.55, yaw: 215, pitch: -5, name: 'Slaapkamer & Kledingkast' },
       badkamer: { x: 2.82, z: -2.30, yaw: 180, pitch: -14, name: 'Badkamer (Square 120 Nebraska Eiken)' },
       toilet: { x: 5.20, z: -1.66, yaw: 340, pitch: -40, name: 'Toiletruimte (Heldergrijs tot plafond)' },
-      techniekruimte: { x: 6.32, z: -0.25, yaw: 335, pitch: -6, name: 'Techniekruimte (Eteck & Was/Droog)' },
+      techniekruimte: { x: 6.12, z: -1.56, yaw: 218, pitch: -14, name: 'Techniek & Wasruimte-kastenwand' },
     };
     const p = presets[targetKey] || presets.woonkamer;
     setCameraPose(p.x, player.isCrouching ? player.crouchEyeY : player.standingEyeY, p.z, p.yaw, p.pitch);

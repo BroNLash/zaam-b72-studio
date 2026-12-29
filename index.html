@@ -65,32 +65,51 @@
   <!-- Collapsible Right-Side Interior Design Studio Drawer -->
   <aside id="studio-drawer" class="studio-drawer" aria-label="Interieurstudio Configurator">
     <div class="tablist-scroller" role="tablist" aria-label="Interieurstudio categorieën">
-      <button type="button" role="tab" id="tab-walls" aria-selected="true" tabindex="0">Wanden</button>
+      <button type="button" role="tab" id="tab-walls" aria-selected="true" tabindex="0">Wanden &amp; Plafond</button>
       <button type="button" role="tab" id="tab-kitchen" aria-selected="false" tabindex="-1">Keuken</button>
-      <button type="button" role="tab" id="tab-furniture" aria-selected="false" tabindex="-1">Meubels &amp; Kast</button>
+      <button type="button" role="tab" id="tab-furniture" aria-selected="false" tabindex="-1">Meubels, Kast &amp; Raam</button>
       <button type="button" role="tab" id="tab-wetrooms" aria-selected="false" tabindex="-1">Bad &amp; Toilet</button>
       <button type="button" role="tab" id="tab-lighting" aria-selected="false" tabindex="-1">Licht &amp; Screens</button>
     </div>
 
     <div class="tabpanels-viewport">
-      <!-- PANEL 1: WALL PAINT -->
+      <!-- PANEL 1: WALL & CEILING PAINT -->
       <div role="tabpanel" id="panel-walls" aria-labelledby="tab-walls">
         <div class="panel-inner">
           <div class="section-block">
             <label class="section-label" for="wall-target-select">
-              <span>Te schilderen wand (of druk [R] en klik muur)</span>
+              <span>Te schilderen wand of plafond</span>
             </label>
             <select id="wall-target-select" class="select-input">
-              <option value="all">Alle droge wanden tegelijk</option>
-              <option value="wall_kitchen_north">Keuken achterwand (Noord)</option>
-              <option value="wall_living_west">Woonkamer TV-wand (West, 95cm HDMI)</option>
-              <option value="wall_living_east">Woonkamer Bankwand (Oost, Surround)</option>
-              <option value="wall_living_south">Woonkamer Balkonwand (Zuid)</option>
-              <option value="wall_bedroom_east">Slaapkamer Hoofdbordwand (Oost)</option>
-              <option value="wall_bedroom_north">Slaapkamer Kastwand (Noord)</option>
-              <option value="wall_bedroom_west">Slaapkamer Mediawand (West)</option>
-              <option value="wall_hal">Entree / Hal</option>
+              <optgroup label="Groep">
+                <option value="all_walls">Alle droge wanden tegelijk</option>
+                <option value="all_ceilings">Alle plafonds (incl. badkamer &amp; toilet)</option>
+                <option value="all_walls_ceilings">Alle wanden + alle plafonds tegelijk</option>
+              </optgroup>
+              <optgroup label="Woonkamer / Keuken">
+                <option value="wall_kitchen_north">Keuken achterwand (Noord)</option>
+                <option value="wall_living_west">Woonkamer / Keuken Westwand (TV &amp; raam)</option>
+                <option value="wall_living_east">Woonkamer Bankwand (Oost, Surround)</option>
+                <option value="wall_living_south">Woonkamer Balkonwand (Zuid)</option>
+                <option value="ceiling_woonkamer">Plafond Woonkamer / Keuken</option>
+              </optgroup>
+              <optgroup label="Slaapkamer">
+                <option value="wall_bedroom_east">Slaapkamer Hoofdbordwand (Oost)</option>
+                <option value="wall_bedroom_north">Slaapkamer Kastwand (Noord)</option>
+                <option value="wall_bedroom_west">Slaapkamer Mediawand (West)</option>
+                <option value="wall_bedroom_south">Slaapkamer Raamwand (Zuid)</option>
+                <option value="ceiling_slaapkamer">Plafond Slaapkamer</option>
+              </optgroup>
+              <optgroup label="Overige ruimten">
+                <option value="wall_hal">Entree / Hal wanden</option>
+                <option value="wall_techniek">Techniek / Wasruimte wanden</option>
+                <option value="ceiling_hal">Plafond Entree / Hal</option>
+                <option value="ceiling_badkamer">Plafond Badkamer (wanden betegeld)</option>
+                <option value="ceiling_toilet">Plafond Toilet (wanden betegeld)</option>
+                <option value="ceiling_techniek">Plafond Techniek / Wasruimte</option>
+              </optgroup>
             </select>
+            <button type="button" class="pill-btn" id="btn-paint-brush" aria-pressed="false" title="Klik direct op elke muur of elk plafond in 3D om meteen met de gekozen kleur te schilderen (R)">Schilderkwast-modus [R]: Uit</button>
           </div>
 
           <div class="section-block">
@@ -128,7 +147,7 @@
           <div class="section-block">
             <div class="section-label"><span>Schiereiland Uitvoering (246,6 × 95,4 cm)</span></div>
             <div class="seg-row">
-              <button type="button" class="pill-btn is-active" id="btn-kitchen-wine" data-kitchen-variant="winecooler">Met Wijnkoeler &amp; Barkrukken</button>
+              <button type="button" class="pill-btn is-active" id="btn-kitchen-wine" data-kitchen-variant="winecooler">30 cm Wijnkoeler &amp; 4 Barkrukken</button>
               <button type="button" class="pill-btn" id="btn-kitchen-orig" data-kitchen-variant="original">Origineel Bruynzeel</button>
             </div>
           </div>
@@ -155,7 +174,7 @@
         </div>
       </div>
 
-      <!-- PANEL 3: FURNITURE & CLOSET PLANNER -->
+      <!-- PANEL 3: FURNITURE, CLOSET, WINDOW DRESSING & LAUNDRY UNIT -->
       <div role="tabpanel" id="panel-furniture" aria-labelledby="tab-furniture" hidden="until-found">
         <div class="panel-inner">
           <div class="section-block">
@@ -163,6 +182,43 @@
               <span>Live Doorloopmaten (min. advies 700 mm)</span>
             </div>
             <div id="clearance-readout" class="clearance-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label"><span>Raambekleding (Plisségordijnen &amp; Gordijnen)</span></div>
+            <div class="seg-grid-2">
+              <button type="button" class="pill-btn is-active" data-window-type="plisse">Plisségordijnen</button>
+              <button type="button" class="pill-btn" data-window-type="wave_sheer">Wave Inbetweens</button>
+              <button type="button" class="pill-btn" data-window-type="combi">Plissé + Wave</button>
+              <button type="button" class="pill-btn" data-window-type="none">Geen</button>
+            </div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-plisse-pos="privacy_tdbu">Top-Down Privacy</button>
+              <button type="button" class="pill-btn" data-plisse-pos="half">Halfhoog 50%</button>
+              <button type="button" class="pill-btn" data-plisse-pos="closed">Gesloten</button>
+            </div>
+            <div id="window-dressing-swatches" class="swatch-grid"></div>
+            <div class="color-row">
+              <label class="section-label" for="window-dressing-hex">
+                <span>Eigen stofkleur (plissé &amp; gordijn)</span>
+              </label>
+              <input type="color" id="window-dressing-hex" value="#F3EFE6" />
+            </div>
+            <label for="chk-plisse-kitchen"><input type="checkbox" id="chk-plisse-kitchen" checked /> <span>Ook plissé in vierkant keukenraam West</span></label>
+            <label for="chk-curtains-closed"><input type="checkbox" id="chk-curtains-closed" /> <span>Wave gordijnen dichttrekken</span></label>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Wasruimte Kastenwand (Techniekruimte)</span>
+              <span class="section-hint">132 × 68 × 250 cm</span>
+            </div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-laundry-layout="elevated_side_by_side">Verhoogd naast elkaar + Kast</button>
+              <button type="button" class="pill-btn" data-laundry-layout="tower_plus_closet">Was/Droog-toren + Voorraadkast</button>
+            </div>
+            <label class="section-label" for="laundry-finish-select"><span>Kleur Wasruimte-kastenwand</span></label>
+            <select id="laundry-finish-select" class="select-input"></select>
           </div>
 
           <div class="section-block">
@@ -204,12 +260,10 @@
           </div>
 
           <div class="section-block">
-            <div class="section-label"><span>Extra Meubels &amp; Gordijnen</span></div>
-            <label><input type="checkbox" id="chk-dining-table" /> Test extra ronde eettafel (Ø95 cm)</label>
-            <label><input type="checkbox" id="chk-surround-spk" checked /> Surround speakers op 1250+vl</label>
-            <label><input type="checkbox" id="chk-bedroom-desk" checked /> Slaapkamer bureau/kaptafel (Cat-6)</label>
-            <label><input type="checkbox" id="chk-curtains" checked /> Wave inbetween gordijnen (Zuidgevel)</label>
-            <label><input type="checkbox" id="chk-curtains-closed" /> Gordijnen dichttrekken</label>
+            <div class="section-label"><span>Extra Meubels</span></div>
+            <label for="chk-dining-table"><input type="checkbox" id="chk-dining-table" /> <span>Test extra ronde eettafel (Ø95 cm)</span></label>
+            <label for="chk-surround-spk"><input type="checkbox" id="chk-surround-spk" checked /> <span>Surround speakers op 1250+vl</span></label>
+            <label for="chk-bedroom-desk"><input type="checkbox" id="chk-bedroom-desk" checked /> <span>Slaapkamer bureau/kaptafel (Cat-6)</span></label>
           </div>
 
           <div class="section-block">

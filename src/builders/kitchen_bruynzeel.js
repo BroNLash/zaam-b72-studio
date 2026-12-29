@@ -209,9 +209,9 @@ export function buildBruynzeelKitchen(mats) {
   interactives.push(topSlab);
 
   // West half cabinet block (x = 0.000 .. 1.266: North side 566 mm deep drawers + South side 340 mm deep LTOA1234R0 Tip-On cabinets)
-  root.add(createBox(0.000, 1.266, 0.000, 0.100, P.zStart + 0.045, P.zEnd - 0.045, mats.bruynzeelKristalgrijs)); // Plinth
-  root.add(createBox(0.000, 1.266, 0.100, 0.945, P.zStart + 0.020, P.zEnd - 0.020, mats.cabinetShadowGap));
-  // Center divider panel at x = 1.250..1.266 supporting breakfast bar knee-space overhang!
+  root.add(createBox(0.000, 1.250, 0.000, 0.100, P.zStart + 0.045, P.zEnd - 0.045, mats.bruynzeelKristalgrijs)); // Plinth
+  root.add(createBox(0.003, 1.247, 0.100, 0.945, P.zStart + 0.020, P.zEnd - 0.020, mats.cabinetShadowGap));
+  // Center divider panel at x = 1.250..1.266 supporting double-sided breakfast bar overhang!
   root.add(createBox(1.250, 1.266, 0.000, 0.945, P.zStart + 0.004, P.zEnd - 0.004, mats.bruynzeelKristalgrijs));
 
   // North (Kitchen aisle) drawer fronts facing -Z (at z = P.zStart = 1.500): 50 mm filler + 400 mm 2-drawer + 800 mm 2-drawer hob unit
@@ -241,9 +241,6 @@ export function buildBruynzeelKitchen(mats) {
   addIslandSouthFront(0.050, 0.650, 0.100, 0.945, 'Eiland-opbergkast 120×34 cm (Tip-On deur links)');
   addIslandSouthFront(0.650, 1.250, 0.100, 0.945, 'Eiland-opbergkast 120×34 cm (Tip-On deur rechts)');
 
-  // Back modesty panel inside the breakfast-bar knee recess (x = 1.266 .. 2.060)
-  root.add(createBox(1.266, 2.060, 0.000, 0.945, P.zStart + 0.04, P.zStart + 0.065, mats.bruynzeelKristalgrijs));
-
   // Pos 1900: Pelgrim IKR6064 60 cm Black-Glass 4-Zone Induction Hob with Integrated Downdraft Extractor
   const hobX = 0.850;
   const hobZ = P.zStart + 0.300;
@@ -264,34 +261,47 @@ export function buildBruynzeelKitchen(mats) {
   }
 
   // =========================================================================
-  // 3A. ENVISIONED UPGRADE: END-MOUNTED WINE COOLER, POP-UP SOCKET & 2 BARSTOOLS
+  // 3A. ENVISIONED UPGRADE: SLIM 300 mm CENTERED WINE COOLER, POP-UP SOCKET & 4 BARSTOOLS (2 LIVING + 2 KITCHEN)
   // =========================================================================
-  // East end housing (x = 2.060 .. 2.466, z = P.zStart + 0.01 .. P.zStart + 0.610, leaving South barstool knee overhang!)
-  // Look closely at Mock up Keuken met wijnkoeler.jpg: the wine cooler sits flush in the East end column of the peninsula!
-  const wcZ0 = P.zStart + 0.015;
-  const wcZ1 = P.zEnd - 0.015; // Wait: in Mock up Keuken met wijnkoeler.jpg, the East cheek spans full island depth (or 60cm) with the wine cooler centered/right and white side panels framing it, while the barstools sit in front of the knee-space recess (x = 1.266..2.060)!
-  // Let's check Mock up Keuken met wijnkoeler.jpg! YES!! Look at Mock up Keuken met wijnkoeler.jpg:
-  // On the South side of the island: left section = white storage doors, middle section = recessed knee space with the 2 black barstools, right end = full-depth column housing the East-facing built-in Wine Cooler (`~380-400 mm` wide face, `x = 1.88..2.45` depth)! That matches 100%!
-  const wcX0 = 1.880;
-  const wcX1 = P.xEnd - 0.016; // 2.450
+  const zMid = (P.zStart + P.zEnd) * 0.5; // 1.977 m
+  const spZ0 = zMid - 0.176; // 1.801 m (352 mm centered spine -> ~301 mm knee overhang on BOTH sides!)
+  const spZ1 = zMid + 0.176; // 2.153 m
+  const wcZ0 = zMid - 0.150; // 1.827 m (exact 300 mm slim undercounter wine cooler width)
+  const wcZ1 = zMid + 0.150; // 2.127 m
+  const wcFrontX = 2.400;    // Leaves crisp 66 mm Composiet Raven overhang to P.xEnd = 2.466 m
 
-  // Outer Kristalgrijs side cheeks & plinth framing the Wine Cooler
-  wineCoolerGroup.add(createBox(wcX0, P.xEnd, 0.000, 0.945, wcZ0, wcZ0 + 0.022, mats.bruynzeelKristalgrijs)); // North cheek
-  wineCoolerGroup.add(createBox(wcX0, P.xEnd, 0.000, 0.945, wcZ1 - 0.022, wcZ1, mats.bruynzeelKristalgrijs)); // South cheek
-  wineCoolerGroup.add(createBox(wcX0, wcX0 + 0.022, 0.000, 0.945, wcZ0, wcZ1, mats.bruynzeelKristalgrijs));   // Inner knee-space cheek
+  // Rear spine support enclosing back of wine cooler (x = 1.266 .. 1.825)
+  wineCoolerGroup.add(createBox(1.266, 1.825, 0.000, 0.008, spZ0 + 0.004, spZ1 - 0.004, mats.matteBlackMetal)); // Black Manchet
+  wineCoolerGroup.add(createBox(1.266, 1.825, 0.008, 0.100, spZ0 + 0.025, spZ1 - 0.025, mats.bruynzeelKristalgrijs)); // Recessed plinth
+  wineCoolerGroup.add(createBox(1.266, 1.825, 0.008, 0.945, spZ0, spZ0 + 0.026, mats.bruynzeelKristalgrijs)); // North cheek
+  wineCoolerGroup.add(createBox(1.266, 1.825, 0.008, 0.945, spZ1 - 0.026, spZ1, mats.bruynzeelKristalgrijs)); // South cheek
+  wineCoolerGroup.add(createBox(1.269, 1.825, 0.100, 0.945, spZ0 + 0.028, spZ1 - 0.028, mats.bruynzeelKristalgrijs)); // Solid spine core
+
+  // Flanking 26 mm Kristalgrijs side cheeks framing the slim 300 mm Wine Cooler (x = 1.825 .. 2.400)
+  wineCoolerGroup.add(createBox(1.825, wcFrontX, 0.000, 0.008, spZ0, wcZ0, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(1.825, wcFrontX, 0.000, 0.008, wcZ1, spZ1, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(1.825, wcFrontX, 0.008, 0.945, spZ0, wcZ0, mats.bruynzeelKristalgrijs)); // North cheek
+  wineCoolerGroup.add(createBox(1.825, wcFrontX, 0.008, 0.945, wcZ1, spZ1, mats.bruynzeelKristalgrijs)); // South cheek
+  // Top strip between wine cooler door and underside of worktop
+  wineCoolerGroup.add(createBox(1.825, wcFrontX, 0.935, 0.945, wcZ0, wcZ1, mats.matteBlackMetal));
+
   // Dark ventilated plinth grille under wine cooler
-  wineCoolerGroup.add(createBox(wcX1 - 0.02, P.xEnd - 0.006, 0.005, 0.095, wcZ0 + 0.025, wcZ1 - 0.025, mats.matteBlackMetal));
-  // Interior dark wine-cooler cavity
-  const cavityMat = new THREE.MeshStandardMaterial({ color: 0x12100e, roughness: 0.7 });
-  wineCoolerGroup.add(createBox(wcX0 + 0.03, P.xEnd - 0.035, 0.105, 0.925, wcZ0 + 0.035, wcZ1 - 0.035, cavityMat));
-  // Warm 2700K interior LED strip + PointLight inside wine cooler!
+  wineCoolerGroup.add(createBox(2.382, 2.398, 0.006, 0.096, wcZ0 + 0.010, wcZ1 - 0.010, mats.matteBlackMetal));
+  // Interior dark wine-cooler cavity built as 5 open-front liner panels (leaving East front open behind glass door!)
+  const cavityMat = new THREE.MeshStandardMaterial({ color: 0x161210, roughness: 0.72, emissive: 0x2a1808, emissiveIntensity: 0.35 });
+  wineCoolerGroup.add(createBox(1.840, 1.856, 0.105, 0.928, wcZ0 + 0.014, wcZ1 - 0.014, cavityMat)); // Back wall
+  wineCoolerGroup.add(createBox(1.856, 2.375, 0.105, 0.118, wcZ0 + 0.014, wcZ1 - 0.014, cavityMat)); // Bottom liner
+  wineCoolerGroup.add(createBox(1.856, 2.375, 0.915, 0.928, wcZ0 + 0.014, wcZ1 - 0.014, cavityMat)); // Top liner
+  wineCoolerGroup.add(createBox(1.856, 2.375, 0.118, 0.915, wcZ0 + 0.010, wcZ0 + 0.021, cavityMat)); // North inner liner
+  wineCoolerGroup.add(createBox(1.856, 2.375, 0.118, 0.915, wcZ1 - 0.021, wcZ1 - 0.010, cavityMat)); // South inner liner
+  // Warm 2700K interior LED strip + PointLight inside wine cooler
   const wcLedMat = new THREE.MeshStandardMaterial({ color: 0xffdfaa, emissive: 0xffaa44, emissiveIntensity: 2.5 });
-  wineCoolerGroup.add(createBox(P.xEnd - 0.08, P.xEnd - 0.06, 0.895, 0.908, wcZ0 + 0.08, wcZ1 - 0.08, wcLedMat, false));
-  const wcLight = new THREE.PointLight(0xffb458, 0.45, 1.1, 2.0);
-  wcLight.position.set(P.xEnd - 0.14, 0.58, (wcZ0 + wcZ1) * 0.5);
+  wineCoolerGroup.add(createBox(wcFrontX - 0.068, wcFrontX - 0.048, 0.895, 0.908, wcZ0 + 0.045, wcZ1 - 0.045, wcLedMat, false));
+  const wcLight = new THREE.PointLight(0xffb458, 0.75, 1.15, 2.0);
+  wcLight.position.set(wcFrontX - 0.14, 0.58, zMid);
   wineCoolerGroup.add(wcLight);
 
-  // 5 Natural Oak wooden bottle racks + 3D dark glass wine bottles with gold/red foil capsules!
+  // 5 Natural Oak wooden bottle racks + 2 wine bottles side-by-side per shelf!
   const bottleGlassMat = new THREE.MeshPhysicalMaterial({ color: 0x162615, roughness: 0.12, clearcoat: 0.9 });
   const foilRed = new THREE.MeshStandardMaterial({ color: 0x8f2424, roughness: 0.35, metalness: 0.5 });
   const foilGold = new THREE.MeshStandardMaterial({ color: 0xc5a049, roughness: 0.3, metalness: 0.8 });
@@ -299,41 +309,43 @@ export function buildBruynzeelKitchen(mats) {
   for (let s = 0; s < shelfYs.length; s++) {
     const sy = shelfYs[s];
     // Oak front slat & shelf
-    wineCoolerGroup.add(createBox(wcX0 + 0.06, P.xEnd - 0.045, sy, sy + 0.018, wcZ0 + 0.06, wcZ1 - 0.06, mats.naturalOak));
+    wineCoolerGroup.add(createBox(1.88, wcFrontX - 0.040, sy, sy + 0.018, wcZ0 + 0.022, wcZ1 - 0.022, mats.naturalOak));
     // Digital dual-zone blue temperature bar in middle divider
     if (s === 2) {
       const dispMat = new THREE.MeshStandardMaterial({ color: 0x88ddff, emissive: 0x33aaff, emissiveIntensity: 1.2 });
-      wineCoolerGroup.add(createBox(P.xEnd - 0.042, P.xEnd - 0.036, sy + 0.065, sy + 0.085, (wcZ0 + wcZ1) * 0.5 - 0.03, (wcZ0 + wcZ1) * 0.5 + 0.03, dispMat, false));
+      wineCoolerGroup.add(createBox(wcFrontX - 0.038, wcFrontX - 0.032, sy + 0.065, sy + 0.085, zMid - 0.028, zMid + 0.028, dispMat, false));
     }
-    // 3 wine bottles lying horizontally per shelf (necks pointing outward toward East glass door!)
-    for (let b = 0; b < 3; b++) {
-      const bz = wcZ0 + 0.18 + b * 0.27;
-      if (bz > wcZ1 - 0.14) continue;
-      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.20, 14), bottleGlassMat);
+    // 2 wine bottles lying horizontally per shelf (necks pointing outward toward East glass door!)
+    for (const [bIdx, bz] of [[0, zMid - 0.056], [1, zMid + 0.056]]) {
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.033, 0.033, 0.21, 14), bottleGlassMat);
       body.rotation.z = Math.PI / 2;
-      body.position.set(P.xEnd - 0.22, sy + 0.055, bz);
+      body.position.set(wcFrontX - 0.21, sy + 0.052, bz);
       wineCoolerGroup.add(body);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.016, 0.08, 12), (s + b) % 2 === 0 ? foilGold : foilRed);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.075, 12), (s + bIdx) % 2 === 0 ? foilGold : foilRed);
       neck.rotation.z = Math.PI / 2;
-      neck.position.set(P.xEnd - 0.09, sy + 0.055, bz);
+      neck.position.set(wcFrontX - 0.085, sy + 0.052, bz);
       wineCoolerGroup.add(neck);
     }
   }
 
-  // Black aluminum door frame + tinted glass window facing East (+X at x = P.xEnd - 0.01)
-  const fBar = 0.048;
-  wineCoolerGroup.add(createBox(P.xEnd - 0.030, P.xEnd - 0.006, 0.100, 0.938, wcZ0 + 0.024, wcZ0 + 0.024 + fBar, mats.matteBlackMetal));
-  wineCoolerGroup.add(createBox(P.xEnd - 0.030, P.xEnd - 0.006, 0.100, 0.938, wcZ1 - 0.024 - fBar, wcZ1 - 0.024, mats.matteBlackMetal));
-  wineCoolerGroup.add(createBox(P.xEnd - 0.030, P.xEnd - 0.006, 0.100, 0.100 + fBar, wcZ0 + 0.024, wcZ1 - 0.024, mats.matteBlackMetal));
-  wineCoolerGroup.add(createBox(P.xEnd - 0.030, P.xEnd - 0.006, 0.938 - fBar, 0.938, wcZ0 + 0.024, wcZ1 - 0.024, mats.matteBlackMetal));
-  const wcGlassDoor = createBox(P.xEnd - 0.020, P.xEnd - 0.012, 0.100 + fBar, 0.938 - fBar, wcZ0 + 0.024 + fBar, wcZ1 - 0.024 - fBar, mats.wineCoolerGlass, false);
-  wcGlassDoor.userData = { interactiveType: 'info', label: 'Inbouw Wijnkoeler (Dual-Zone, Zwart glas, Eiken leggers & LED)' };
+  // Black anodized 36 mm door frame + tinted glass window facing East (+X) + sleek vertical handle bar
+  const fBar = 0.036;
+  wineCoolerGroup.add(createBox(2.376, 2.398, 0.100, 0.938, wcZ0 + 0.004, wcZ0 + 0.004 + fBar, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(2.376, 2.398, 0.100, 0.938, wcZ1 - 0.004 - fBar, wcZ1 - 0.004, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(2.376, 2.398, 0.100, 0.100 + fBar, wcZ0 + 0.004, wcZ1 - 0.004, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(2.376, 2.398, 0.938 - fBar, 0.938, wcZ0 + 0.004, wcZ1 - 0.004, mats.matteBlackMetal));
+  const wcGlassDoor = createBox(2.382, 2.390, 0.100 + fBar, 0.938 - fBar, wcZ0 + 0.004 + fBar, wcZ1 - 0.004 - fBar, mats.wineCoolerGlass, false);
+  wcGlassDoor.userData = { interactiveType: 'info', label: 'Smalle Inbouw Wijnkoeler 30 cm (Dual-Zone, Zwart glas, 5 Eiken leggers & LED)' };
   wineCoolerGroup.add(wcGlassDoor);
   interactives.push(wcGlassDoor);
+  // Sleek vertical matte-black door handle bar on North edge of glass door
+  wineCoolerGroup.add(createBox(2.402, 2.414, 0.560, 0.880, wcZ0 + 0.018, wcZ0 + 0.030, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(2.395, 2.404, 0.585, 0.597, wcZ0 + 0.019, wcZ0 + 0.029, mats.matteBlackMetal));
+  wineCoolerGroup.add(createBox(2.395, 2.404, 0.845, 0.857, wcZ0 + 0.019, wcZ0 + 0.029, mats.matteBlackMetal));
 
-  // Circular Dual Flush Pop-Up / Twist Countertop Power Socket (right beside the induction hob, matching Mockup!)
+  // Circular Dual Flush Pop-Up / Twist Countertop Power Socket centered on peninsula spine
   const popSocket = new THREE.Group();
-  popSocket.position.set(1.26, 0.976, P.zStart + 0.44);
+  popSocket.position.set(1.30, 0.976, zMid);
   const bezelDisc = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.060, 0.005, 28), mats.rvsBrushed);
   popSocket.add(bezelDisc);
   for (const sx of [-0.024, 0.024]) {
@@ -345,10 +357,11 @@ export function buildBruynzeelKitchen(mats) {
   interactives.push(bezelDisc);
   wineCoolerGroup.add(popSocket);
 
-  // 2 Sculpted Matte-Black Modern Barstools tucked into the South breakfast-bar knee overhang!
-  const buildBarstool = (bx, bz) => {
+  // 4 Sculpted Matte-Black Modern Barstools: 2 on Living Room (South) side + 2 on Kitchen (North) side!
+  const buildBarstool = (bx, bz, rotY = 0, sideLabel = 'woonkamerzijde') => {
     const sg = new THREE.Group();
     sg.position.set(bx, 0, bz);
+    sg.rotation.y = rotY;
     // Molded curved saddle seat at y = 0.67 m
     const seat = createBeveledFront(0.39, 0.045, 0.35, mats.matteBlackMetal, 0.014);
     seat.position.set(0, 0.665, 0);
@@ -376,21 +389,32 @@ export function buildBruynzeelKitchen(mats) {
 
     sg.traverse((c) => {
       if (c.isMesh) {
-        c.userData = { interactiveType: 'info', label: 'Barkruk Matzwart (67 cm zithoogte t.b.v. 97,5 cm kookeiland)' };
+        c.userData = { interactiveType: 'info', label: `Barkruk Matzwart (${sideLabel}, 67 cm zithoogte t.b.v. 97,5 cm kookeiland)` };
         interactives.push(c);
       }
     });
     return sg;
   };
-  wineCoolerGroup.add(buildBarstool(1.48, P.zEnd + 0.06));
-  wineCoolerGroup.add(buildBarstool(1.94, P.zEnd + 0.06));
+  // 2 Barstools on Living Room side (South, facing North -Z)
+  wineCoolerGroup.add(buildBarstool(1.560, P.zEnd - 0.035, 0, 'woonkamerzijde'));
+  wineCoolerGroup.add(buildBarstool(2.060, P.zEnd - 0.035, 0, 'woonkamerzijde'));
+  // 2 Barstools on Kitchen side (North, facing South +Z)
+  wineCoolerGroup.add(buildBarstool(1.560, P.zStart + 0.035, Math.PI, 'keukenzijde'));
+  wineCoolerGroup.add(buildBarstool(2.060, P.zStart + 0.035, Math.PI, 'keukenzijde'));
   root.add(wineCoolerGroup);
 
   // =========================================================================
-  // 3B. ORIGINAL BRUYNZEEL A/B VARIANT (Solid Kristalgrijs Waterfall End Panel)
+  // 3B. ORIGINAL BRUYNZEEL A/B VARIANT (Centered 372 mm Kristalgrijs Spine — Pos 3650/3700/3750/3800)
   // =========================================================================
-  originalEndGroup.add(createBox(2.060, P.xEnd, 0.000, 0.945, P.zStart + 0.04, P.zStart + 0.065, mats.bruynzeelKristalgrijs));
-  originalEndGroup.add(createBox(P.xEnd - 0.032, P.xEnd, 0.000, 0.945, P.zStart + 0.004, P.zEnd - 0.004, mats.bruynzeelKristalgrijs));
+  const origZ0 = zMid - 0.186; // 1.791 m
+  const origZ1 = zMid + 0.186; // 2.163 m
+  originalEndGroup.add(createBox(1.266, 2.166, 0.000, 0.008, origZ0, origZ1, mats.matteBlackMetal));
+  originalEndGroup.add(createBox(1.266, 2.166, 0.008, 0.100, origZ0 + 0.025, origZ1 - 0.025, mats.bruynzeelKristalgrijs));
+  originalEndGroup.add(createBox(1.266, 2.166, 0.100, 0.945, origZ0 + 0.020, origZ1 - 0.020, mats.cabinetShadowGap));
+  originalEndGroup.add(createBox(1.266, 2.166, 0.008, 0.945, origZ0, origZ0 + 0.016, mats.bruynzeelKristalgrijs)); // Pos 3750 (900 mm side)
+  originalEndGroup.add(createBox(1.266, 2.166, 0.008, 0.945, origZ1 - 0.016, origZ1, mats.bruynzeelKristalgrijs)); // Pos 3800 (900 mm side)
+  originalEndGroup.add(createBox(2.166, 2.182, 0.000, 0.008, origZ0, origZ1, mats.matteBlackMetal)); // Black Manchet
+  originalEndGroup.add(createBox(2.166, 2.182, 0.008, 0.945, origZ0, origZ1, mats.bruynzeelKristalgrijs)); // Pos 3700 (372 mm end panel)
   root.add(originalEndGroup);
 
   // Optional 50 mm Composiet Raven Upstand along backsplash (toggled via backsplash mode 'upstand')

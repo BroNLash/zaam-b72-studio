@@ -118,4 +118,17 @@ test('Capsule collision blocks solid walls/peninsula and passes cleanly through 
   // Peninsula blocks walking through z=1.95, x=1.20
   const penTry = resolveCapsuleSlide2D(1.20, 1.55, radius, openColliders);
   assert.ok(penTry.z <= KITCHEN_SPEC.peninsula.zStart - radius + 1e-4, 'Peninsula must stop player from clipping into countertop');
+
+  // Reconciled slim 300 mm wine cooler & 4 barstools (2 living side + 2 kitchen side)
+  assert.equal(KITCHEN_SPEC.peninsula.wineCoolerWidth, 0.300);
+  assert.equal(KITCHEN_SPEC.peninsula.barstoolCount, 4);
+
+  // Techniekruimte East-wall laundry unit collider exists while door_techniek entry stays wide open
+  const techOpenColliders = buildStructuralColliders(new Set(['door_techniek']));
+  const laundryCol = techOpenColliders.find((c) => c.id === 'collider_techniek_laundry_unit');
+  assert.ok(laundryCol, 'Techniekruimte laundry wall unit collider must exist');
+  const techDoorPass = resolveCapsuleSlide2D(5.90, -0.25, radius, techOpenColliders);
+  assert.ok(Math.abs(techDoorPass.x - 5.90) < 0.02 && Math.abs(techDoorPass.z - (-0.25)) < 0.02, 'Open door_techniek must allow clean passage');
+  const techInside = resolveCapsuleSlide2D(6.35, -0.25, radius, techOpenColliders);
+  assert.ok(Math.abs(techInside.x - 6.35) < 0.02 && Math.abs(techInside.z - (-0.25)) < 0.02, 'Standing floor in front of laundry unit must be clear');
 });

@@ -37,7 +37,7 @@ export const CLOSET_FINISHES = [
  * Build Apartment B72 Interactive Closet, Living/Bedroom Furniture, Curtains, Surround Speakers & Clearance Checker
  * Pre-seeded to Brendan's exact 2025-06-26 as-built electrical & surround-sound layout!
  */
-export function buildFurnitureAndClosets(mats) {
+export function buildFurnitureAndClosets(mats, shell = null) {
   const root = new THREE.Group();
   root.name = 'B72_Furniture_And_Closets';
 
@@ -52,6 +52,10 @@ export function buildFurnitureAndClosets(mats) {
     showSurroundSpeakers: true,
     showDiningTable: false,
     showCurtains: true,
+    windowDressingType: 'plisse',   // 'plisse' | 'wave_sheer' | 'combi' | 'none'
+    windowDressingHex: '#F3EFE6',   // Active plissé / curtain fabric color
+    plissePosition: 'privacy_tdbu', // 'privacy_tdbu' | 'half' | 'closed'
+    plisseOnKitchenWindow: true,    // Fit plissé blind inside West kitchen square window
     curtainClosed: false,
     closetHeightCm: 255,       // 236 (standard PAX) | 255 (ceiling-fitted maatwerk)
     closetFinish: 'white_lion',
@@ -213,7 +217,7 @@ export function buildFurnitureAndClosets(mats) {
   });
 
   // =========================================================================
-  // 3. RUG, COFFEE TABLE, OPTIONAL DINING TABLE, PLANT & BALCONY BISTRO SET
+  // 3. RUG, COFFEE TABLE, OPTIONAL DINING TABLE & BALCONY BISTRO SET
   // =========================================================================
   // Textured Warm Wool Area Rug under living lounge
   const rugMat = mats.createUpholsteryMaterial('#E4DFD5', 0.95);
@@ -284,26 +288,6 @@ export function buildFurnitureAndClosets(mats) {
     maxY: 0.78,
     room: 'woonkamer_keuken',
   });
-
-  // Indoor Ceramic Planter + Olive Tree in SW corner near Balcony glass (x = 0.62, z = 4.32)
-  const plantGroup = new THREE.Group();
-  plantGroup.position.set(0.62, 0, 4.30);
-  const potMat = new THREE.MeshStandardMaterial({ color: 0xd5cfc4, roughness: 0.85 });
-  const leafMat = new THREE.MeshStandardMaterial({ color: 0x5c7552, roughness: 0.78 });
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.15, 0.38, 20), potMat);
-  pot.position.y = 0.19;
-  pot.castShadow = true;
-  plantGroup.add(pot);
-  const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.032, 1.05, 10), mats.smokedWalnut);
-  stem.position.y = 0.75;
-  plantGroup.add(stem);
-  for (const [ox, oy, oz, r] of [[0, 1.32, 0, 0.28], [-0.14, 1.18, 0.10, 0.21], [0.15, 1.22, -0.08, 0.22]]) {
-    const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), leafMat);
-    foliage.position.set(ox, oy, oz);
-    foliage.castShadow = true;
-    plantGroup.add(foliage);
-  }
-  root.add(plantGroup);
 
   // Balcony Outdoor Bistro Lounge Set (x = 2.55, z = 6.05)
   const balconySetGroup = new THREE.Group();
@@ -557,49 +541,240 @@ export function buildFurnitureAndClosets(mats) {
   });
 
   // =========================================================================
-  // 6. FLOOR-TO-CEILING WAVE SHEER CURTAINS (INBETWEENS) ON SOUTH WINDOWS
+  // 6. WINDOW DRESSING: PLISSÉGORDIJNEN (TDBU) & WAVE INBETWEEN CURTAINS
   // =========================================================================
   const curtainGroup = new THREE.Group();
-  const sheerMat = new THREE.MeshPhysicalMaterial({
-    color: 0xf5f2ea,
-    transparent: true,
-    opacity: 0.58,
-    roughness: 0.88,
-    side: THREE.DoubleSide,
-    depthWrite: false,
-  });
+  curtainGroup.name = 'B72_Window_Dressing';
   root.add(curtainGroup);
 
-  function rebuildCurtains() {
-    while (curtainGroup.children.length) curtainGroup.remove(curtainGroup.children[0]);
-    if (!state.showCurtains) return;
-
-    const buildWavePanel = (xStart, xEnd, zPos) => {
-      // Ceiling track
-      curtainGroup.add(sBox(xStart - 0.12, xEnd + 0.12, 2.585, 2.598, zPos - 0.02, zPos + 0.02, mats.plinthRal9010, false));
-      const spans = state.curtainClosed
-        ? [[xStart - 0.08, (xStart + xEnd) * 0.5], [(xStart + xEnd) * 0.5, xEnd + 0.08]]
-        : [[xStart - 0.15, xStart + 0.26], [xEnd - 0.26, xEnd + 0.15]];
-
-      for (const [xa, xb] of spans) {
-        const w = xb - xa;
-        const segs = 28;
-        const geom = new THREE.PlaneGeometry(w, 2.57, segs, 1);
-        const pos = geom.attributes.position;
-        for (let i = 0; i < pos.count; i++) {
-          const u = (pos.getX(i) + w * 0.5) / w;
-          pos.setZ(i, Math.sin(u * Math.PI * 9.0) * 0.042);
-        }
-        geom.computeVertexNormals();
-        const mesh = new THREE.Mesh(geom, sheerMat);
-        mesh.position.set((xa + xb) * 0.5, 1.29, zPos);
-        curtainGroup.add(mesh);
-      }
-    };
-    buildWavePanel(1.15, 3.42, 4.56); // Living Room South
-    buildWavePanel(5.06, 7.21, 4.56); // Bedroom South
+  const balconyDoorPlisseGroup = new THREE.Group();
+  balconyDoorPlisseGroup.name = 'Balcony_Door_Plisse';
+  if (shell?.balconyDoorLeafGroup) {
+    shell.balconyDoorLeafGroup.add(balconyDoorPlisseGroup);
   }
-  rebuildCurtains();
+
+  function hexLuminance(hex) {
+    const clean = (hex || '#F3EFE6').replace('#', '');
+    const n = parseInt(clean.length === 3 ? clean.split('').map((c) => c + c).join('') : clean, 16);
+    const r = ((n >> 16) & 255) / 255;
+    const g = ((n >> 8) & 255) / 255;
+    const b = (n & 255) / 255;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+
+  function clearGroup(grp) {
+    while (grp.children.length) grp.remove(grp.children[0]);
+  }
+
+  function buildPlissePanel({ width, fullTopY, fullBotY, mode, railMat, plisseMat, cordMat, label = 'Plisségordijn Top-Down / Bottom-Up' }) {
+    const grp = new THREE.Group();
+    const spanH = fullTopY - fullBotY;
+    let bandBotY = fullBotY + 0.01;
+    let bandTopY = fullTopY - 0.01;
+    if (mode === 'privacy_tdbu') {
+      bandBotY = fullBotY + 0.04;
+      bandTopY = fullBotY + spanH * 0.68; // Bottom 68% covered, top 32% open to Zaandam sky
+    } else if (mode === 'half') {
+      bandBotY = fullBotY + spanH * 0.50;
+      bandTopY = fullTopY - 0.01;
+    }
+
+    const activeH = Math.max(0.06, bandTopY - bandBotY);
+    // Two vertical tension cords spanning full frame height
+    const cordX = width * 0.5 - Math.min(0.08, width * 0.14);
+    for (const cx of [-cordX, cordX]) {
+      const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.0014, 0.0014, spanH, 6), cordMat);
+      cord.position.set(cx, (fullBotY + fullTopY) * 0.5, 0);
+      grp.add(cord);
+    }
+
+    // 3D accordion zig-zag pleated fabric mesh (non-indexed so every 26 mm fold catches crisp directional shading!)
+    const pitch = 0.026;
+    const folds = Math.max(4, Math.round(activeH / pitch));
+    const depth = 0.008; // +/- 8 mm -> 16 mm total pleat depth
+    const baseGeom = new THREE.PlaneGeometry(width, activeH, 1, folds);
+    const geom = baseGeom.toNonIndexed();
+    baseGeom.dispose();
+    const pos = geom.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const yLocal = pos.getY(i);
+      const rowIdx = Math.round(((yLocal + activeH * 0.5) / activeH) * folds);
+      pos.setZ(i, rowIdx % 2 === 0 ? depth : -depth);
+    }
+    geom.computeVertexNormals();
+    const fabricMesh = new THREE.Mesh(geom, plisseMat);
+    fabricMesh.position.set(0, (bandBotY + bandTopY) * 0.5, 0);
+    fabricMesh.castShadow = true;
+    fabricMesh.receiveShadow = true;
+    fabricMesh.userData = { interactiveType: 'info', label };
+    grp.add(fabricMesh);
+
+    // Slim 18 mm aluminum top & bottom clamping rails
+    const railH = 0.018;
+    const railD = 0.020;
+    for (const ry of [bandTopY, bandBotY]) {
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(width + 0.004, railH, railD), railMat);
+      rail.position.set(0, ry, 0);
+      rail.castShadow = true;
+      rail.userData = { interactiveType: 'info', label };
+      grp.add(rail);
+    }
+
+    return grp;
+  }
+
+  function rebuildWindowDressing() {
+    clearGroup(curtainGroup);
+    clearGroup(balconyDoorPlisseGroup);
+
+    const type = state.showCurtains === false ? 'none' : (state.windowDressingType || 'plisse');
+    if (type === 'none') return;
+
+    const hex = state.windowDressingHex || '#F3EFE6';
+    const lum = hexLuminance(hex);
+    const isDark = lum < 0.35;
+
+    const plisseMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(hex),
+      emissive: new THREE.Color(hex),
+      emissiveIntensity: isDark ? 0.0 : 0.04,
+      roughness: 0.80,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    const sheerMat = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(hex),
+      transparent: true,
+      opacity: isDark ? 0.78 : 0.60,
+      roughness: 0.88,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    });
+    const railMat = isDark ? mats.matteBlackMetal : mats.plinthRal9010;
+    const cordMat = new THREE.MeshBasicMaterial({ color: isDark ? 0x2c2e30 : 0xd6d2c8 });
+
+    // A. PLISSÉGORDIJNEN (Pleated Blinds) inside window frames & balcony door!
+    if (type === 'plisse' || type === 'combi') {
+      const posMode = state.plissePosition || 'privacy_tdbu';
+
+      // 1. Living Room Balcony Door (attached to leafGroup so it swings open WITH door_balkon!)
+      if (shell?.balconyDoorLeafGroup) {
+        const doorBlind = buildPlissePanel({
+          width: 0.780,
+          fullBotY: 0.11,
+          fullTopY: 2.29,
+          mode: posMode,
+          railMat,
+          plisseMat,
+          cordMat,
+          label: 'Plisségordijn Balkondeur (Top-Down / Bottom-Up)',
+        });
+        doorBlind.position.set(0.475, 0, -0.029); // Interior (-Z) face of door glass
+        balconyDoorPlisseGroup.add(doorBlind);
+      } else {
+        const fallbackBlind = buildPlissePanel({
+          width: 0.780,
+          fullBotY: 0.11,
+          fullTopY: 2.29,
+          mode: posMode,
+          railMat,
+          plisseMat,
+          cordMat,
+          label: 'Plisségordijn Balkondeur (Top-Down / Bottom-Up)',
+        });
+        fallbackBlind.position.set(1.625, 0, 4.745);
+        curtainGroup.add(fallbackBlind);
+      }
+
+      // 2. Living Room Fixed South Pane (x = 2.132 .. 3.362, z = 4.745)
+      const livingFixedBlind = buildPlissePanel({
+        width: 1.230,
+        fullBotY: 0.06,
+        fullTopY: 2.275,
+        mode: posMode,
+        railMat,
+        plisseMat,
+        cordMat,
+        label: 'Plisségordijn Woonkamer Zuid (Top-Down / Bottom-Up)',
+      });
+      livingFixedBlind.position.set((2.132 + 3.362) * 0.5, 0, 4.745);
+      curtainGroup.add(livingFixedBlind);
+
+      // 3. Bedroom South Window (Left tilt-turn sash + Right panorama pane)
+      const bedLeftBlind = buildPlissePanel({
+        width: 0.656,
+        fullBotY: 0.21,
+        fullTopY: 2.33,
+        mode: posMode,
+        railMat,
+        plisseMat,
+        cordMat,
+        label: 'Plisségordijn Slaapkamer draai-kiep',
+      });
+      bedLeftBlind.position.set((5.120 + 5.776) * 0.5, 0, 4.736);
+      curtainGroup.add(bedLeftBlind);
+
+      const bedRightBlind = buildPlissePanel({
+        width: 1.305,
+        fullBotY: 0.21,
+        fullTopY: 2.275,
+        mode: posMode,
+        railMat,
+        plisseMat,
+        cordMat,
+        label: 'Plisségordijn Slaapkamer panoramaraam',
+      });
+      bedRightBlind.position.set((5.845 + 7.150) * 0.5, 0, 4.745);
+      curtainGroup.add(bedRightBlind);
+
+      // 4. Kitchen West Square Window (when toggled on)
+      if (state.plisseOnKitchenWindow) {
+        const kitBlind = buildPlissePanel({
+          width: 0.736,
+          fullBotY: 1.205,
+          fullTopY: 1.992,
+          mode: posMode,
+          railMat,
+          plisseMat,
+          cordMat,
+          label: 'Plisségordijn Keukenraam West (1147+vl.)',
+        });
+        kitBlind.rotation.y = Math.PI / 2;
+        kitBlind.position.set(-0.125, 0, (0.682 + 1.418) * 0.5);
+        curtainGroup.add(kitBlind);
+      }
+    }
+
+    // B. FLOOR-TO-CEILING WAVE INBETWEEN CURTAINS (South windows)
+    if (type === 'wave_sheer' || type === 'combi') {
+      const buildWavePanel = (xStart, xEnd, zPos) => {
+        curtainGroup.add(sBox(xStart - 0.12, xEnd + 0.12, 2.585, 2.598, zPos - 0.02, zPos + 0.02, mats.plinthRal9010, false));
+        const closed = type === 'combi' ? Boolean(state.curtainClosed) : Boolean(state.curtainClosed);
+        const spans = closed
+          ? [[xStart - 0.08, (xStart + xEnd) * 0.5], [(xStart + xEnd) * 0.5, xEnd + 0.08]]
+          : [[xStart - 0.15, xStart + 0.26], [xEnd - 0.26, xEnd + 0.15]];
+
+        for (const [xa, xb] of spans) {
+          const w = xb - xa;
+          const segs = 28;
+          const geom = new THREE.PlaneGeometry(w, 2.57, segs, 1);
+          const pos = geom.attributes.position;
+          for (let i = 0; i < pos.count; i++) {
+            const u = (pos.getX(i) + w * 0.5) / w;
+            pos.setZ(i, Math.sin(u * Math.PI * 9.0) * 0.042);
+          }
+          geom.computeVertexNormals();
+          const mesh = new THREE.Mesh(geom, sheerMat);
+          mesh.position.set((xa + xb) * 0.5, 1.29, zPos);
+          mesh.userData = { interactiveType: 'info', label: 'Wave inbetween gordijn (op maat plafondhoog)' };
+          curtainGroup.add(mesh);
+        }
+      };
+      buildWavePanel(1.15, 3.42, 4.56); // Living Room South
+      buildWavePanel(5.06, 7.21, 4.56); // Bedroom South
+    }
+  }
+  rebuildWindowDressing();
 
   // Refresh interactives array
   function collectInteractives() {
@@ -708,7 +883,16 @@ export function buildFurnitureAndClosets(mats) {
       if ('showDiningTable' in patch) diningGroup.visible = Boolean(state.showDiningTable);
       if ('showBedroomDesk' in patch) deskGroup.visible = Boolean(state.showBedroomDesk);
       if ('showBalconySet' in patch) balconySetGroup.visible = Boolean(state.showBalconySet);
-      if ('showCurtains' in patch || 'curtainClosed' in patch) rebuildCurtains();
+      if (
+        'showCurtains' in patch ||
+        'curtainClosed' in patch ||
+        'windowDressingType' in patch ||
+        'windowDressingHex' in patch ||
+        'plissePosition' in patch ||
+        'plisseOnKitchenWindow' in patch
+      ) {
+        rebuildWindowDressing();
+      }
       if ('closetHeightCm' in patch || 'closetFinish' in patch || 'closetDoorType' in patch || 'closetOpen' in patch) rebuildCloset();
       if ('bedWidthCm' in patch) rebuildBed();
       collectInteractives();

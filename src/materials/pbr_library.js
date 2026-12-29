@@ -16,6 +16,18 @@ export const WALL_SWATCHES = [
 ];
 
 /**
+ * Curated Window Dressing (Plisségordijnen & Wave Inbetweens) Fabric Colors
+ */
+export const WINDOW_DRESSING_SWATCHES = [
+  { id: 'off_white', name: 'Gebroken Wit', hex: '#F3EFE6' },
+  { id: 'sand_linen', name: 'Zand Linnen', hex: '#D8CEBE' },
+  { id: 'warm_taupe', name: 'Warm Taupe', hex: '#B5AA9A' },
+  { id: 'sage_green', name: 'Saliegroen', hex: '#9AA696' },
+  { id: 'pearl_grey', name: 'Parelgrijs', hex: '#CFCFCF' },
+  { id: 'anthracite', name: 'Antraciet', hex: '#3E4145' },
+];
+
+/**
  * Tile Presets (Locked As-Built Heldergrijs is #1 Default; extras available when Sandbox is unlocked)
  */
 export const TILE_PRESETS = {
@@ -841,46 +853,67 @@ export class B72MaterialLibrary {
   }
 
   /**
-   * Get or create a named paintable wall zone material so individual accent walls or global paint updates are instant (0 ms)
+   * Get or create a named paintable wall or ceiling zone material so individual accent surfaces or global paint updates are instant (0 ms)
    */
-  getWallMaterial(zoneId, initialHex = '#B5BCB0') {
+  getWallMaterial(zoneId, initialHex = null, initialRoughness = null) {
     if (!this.wallMaterials.has(zoneId)) {
+      const isCeiling = zoneId.startsWith('ceiling_');
+      const hex = initialHex ?? (isCeiling ? '#F6F6F3' : '#B5BCB0');
+      const roughness = initialRoughness ?? (isCeiling ? 0.90 : 0.86);
       const mat = new THREE.MeshStandardMaterial({
-        color: new THREE.Color(initialHex),
+        color: new THREE.Color(hex),
         normalMap: this.plasterNormal,
-        normalScale: new THREE.Vector2(0.24, 0.24),
-        roughness: 0.86,
+        normalScale: new THREE.Vector2(isCeiling ? 0.28 : 0.24, isCeiling ? 0.28 : 0.24),
+        roughness,
         metalness: 0.0,
       });
-      mat.userData = { zoneId, hex: initialHex };
+      mat.userData = { zoneId, hex, isCeiling };
       this.wallMaterials.set(zoneId, mat);
     }
     return this.wallMaterials.get(zoneId);
   }
 
   setWallColor(zoneIdOrAll, hex, roughness = 0.86) {
-    if (zoneIdOrAll === 'all') {
-      for (const mat of this.wallMaterials.values()) {
-        mat.color.set(hex);
-        mat.roughness = roughness;
-        mat.userData.hex = hex;
-      }
-      if (this._backsplashMode === 'paint' || !this._backsplashMode) {
+    const syncBacksplash = () => {
+      if (!this._backsplashMode || this._backsplashMode === 'paint' || this._backsplashMode === 'upstand') {
         this.kitchenBacksplashMat.map = null;
+        this.kitchenBacksplashMat.normalMap = this.plasterNormal;
         this.kitchenBacksplashMat.color.set(hex);
         this.kitchenBacksplashMat.roughness = roughness;
         this.kitchenBacksplashMat.clearcoat = 0.0;
         this.kitchenBacksplashMat.needsUpdate = true;
       }
+    };
+
+    if (zoneIdOrAll === 'all' || zoneIdOrAll === 'all_walls') {
+      for (const [zoneId, mat] of this.wallMaterials.entries()) {
+        if (zoneId.startsWith('ceiling_')) continue;
+        mat.color.set(hex);
+        mat.roughness = roughness;
+        mat.userData.hex = hex;
+      }
+      syncBacksplash();
+    } else if (zoneIdOrAll === 'all_ceilings') {
+      for (const [zoneId, mat] of this.wallMaterials.entries()) {
+        if (!zoneId.startsWith('ceiling_')) continue;
+        mat.color.set(hex);
+        mat.roughness = roughness;
+        mat.userData.hex = hex;
+      }
+    } else if (zoneIdOrAll === 'all_walls_ceilings') {
+      for (const mat of this.wallMaterials.values()) {
+        mat.color.set(hex);
+        mat.roughness = roughness;
+        mat.userData.hex = hex;
+      }
+      syncBacksplash();
     } else {
       const mat = this.getWallMaterial(zoneIdOrAll);
       mat.color.set(hex);
       mat.roughness = roughness;
       mat.userData.hex = hex;
-      if (zoneIdOrAll === 'wall_kitchen_north' && (!this._backsplashMode || this._backsplashMode === 'paint')) {
-        this.kitchenBacksplashMat.map = null;
-        this.kitchenBacksplashMat.color.set(hex);
-        this.kitchenBacksplashMat.needsUpdate = true;
+      if (zoneIdOrAll === 'wall_kitchen_north') {
+        syncBacksplash();
       }
     }
   }
