@@ -413,6 +413,46 @@ export const WETROOMS_ASBUILT = {
 };
 
 /**
+ * B Bright "Bed Craft" & Matching "Nachtkast Craft 2 laden" Specification
+ * Source: Bed_Craft_bed.pdf (Beter Bed — Art. 1064887 & Art. 1064886, Maat: 140 x 200 cm, Kleur: eiken)
+ */
+export const BED_CRAFT_SPEC = {
+  brand: 'B Bright',
+  model: 'Bed Craft',
+  articleNumber: '1064887',
+  style: 'Industrieel',
+  frameMaterial: 'Spaanplaat melamine (wild eiken)',
+  legMaterial: 'Metaal, zwart (U-sledepoot)',
+  selectedMattressWidthM: 1.400,
+  mattressLengthM: 2.000,
+  availableWidthsCm: [140, 160, 180],
+  frameWidthAddM: 0.090,        // 140 -> 149 cm, 160 -> 169 cm, 180 -> 189 cm
+  frameLengthAddM: 0.080,       // 200 -> 208 cm
+  outerWidthM: 1.490,           // Buitenmaat breedte bij 140x200
+  outerLengthM: 2.080,          // Buitenmaat lengte bij alle maten
+  railTopHeightM: 0.480,        // Instaphoogte: 48 cm (Comforthoogte: Ja)
+  sledHeightM: 0.200,           // Zwart stalen U-sledepoot hoogte (20 cm)
+  railPanelHeightM: 0.280,      // Eiken zijden & hoge voorkant (20..48 cm = 28 cm)
+  headboardHeightM: 0.970,      // Hoogte hoofdbord: 97 cm
+  headboardThicknessM: 0.040,   // Vlak rustiek eiken hoofdbord (40 mm)
+  footboardThicknessM: 0.040,   // Hoge voorkant (40 mm)
+  sideRailThicknessM: 0.045,    // (149 - 140) / 2 = 45 mm per zijde
+  sledBarWidthM: 0.058,         // 58 mm breed platstalen profiel
+  sledBarThicknessM: 0.014,     // 14 mm dik staal
+  finishHex: '#B07E4C',
+  legHex: '#1A1B1D',
+  nightstand: {
+    model: 'Nachtkast Craft 2 laden',
+    articleNumber: '1064886',
+    widthM: 0.400,              // 40 cm breed
+    heightM: 0.480,             // 48 cm hoog (exact vlak met 48 cm bedrand!)
+    depthM: 0.430,              // 43 cm diep
+    sledHeightM: 0.215,         // Zwart metalen U-sledepoten links/rechts
+    drawerCount: 2,
+  },
+};
+
+/**
  * Signed 26-06-2025 Meerwerk Electrical, Data, Home-Theater & Control Landmarks
  */
 export const ASBUILT_ELECTRICAL = [

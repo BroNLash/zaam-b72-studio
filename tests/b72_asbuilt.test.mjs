@@ -7,6 +7,7 @@ import {
   WINDOWS,
   KITCHEN_SPEC,
   WETROOMS_ASBUILT,
+  BED_CRAFT_SPEC,
   ASBUILT_ELECTRICAL,
   computeRoomAreaM2,
   buildStructuralColliders,
@@ -132,3 +133,40 @@ test('Capsule collision blocks solid walls/peninsula and passes cleanly through 
   const techInside = resolveCapsuleSlide2D(6.35, -0.25, radius, techOpenColliders);
   assert.ok(Math.abs(techInside.x - 6.35) < 0.02 && Math.abs(techInside.z - (-0.25)) < 0.02, 'Standing floor in front of laundry unit must be clear');
 });
+
+test('B Bright Bed Craft (140x200) and 2x Nachtkast Craft 2 laden match Bed_Craft_bed.pdf and align over 2200 mm outlets', () => {
+  assert.equal(BED_CRAFT_SPEC.brand, 'B Bright');
+  assert.equal(BED_CRAFT_SPEC.model, 'Bed Craft');
+  assert.equal(BED_CRAFT_SPEC.articleNumber, '1064887');
+  assert.equal(BED_CRAFT_SPEC.selectedMattressWidthM, 1.400);
+  assert.equal(BED_CRAFT_SPEC.outerWidthM, 1.490);
+  assert.equal(BED_CRAFT_SPEC.outerLengthM, 2.080);
+  assert.equal(BED_CRAFT_SPEC.railTopHeightM, 0.480);
+  assert.equal(BED_CRAFT_SPEC.headboardHeightM, 0.970);
+  assert.equal(BED_CRAFT_SPEC.sledHeightM, 0.200);
+
+  assert.equal(BED_CRAFT_SPEC.nightstand.widthM, 0.400);
+  assert.equal(BED_CRAFT_SPEC.nightstand.heightM, 0.480);
+  assert.equal(BED_CRAFT_SPEC.nightstand.depthM, 0.430);
+
+  // Verify bedside outlet alignment & 1200 mm North wardrobe walkway
+  const bedN = ASBUILT_ELECTRICAL.find((e) => e.id === 'bed_wcd_north');
+  const bedS = ASBUILT_ELECTRICAL.find((e) => e.id === 'bed_wcd_south');
+  const bedCenterZ = (bedN.z + bedS.z) * 0.5;
+  assert.equal(Number(bedCenterZ.toFixed(3)), 3.050);
+
+  const bedNorthEdgeZ = bedCenterZ - BED_CRAFT_SPEC.outerWidthM * 0.5; // 2.305
+  const closetSouthEdgeZ = 1.105;
+  const closetToBedMm = Math.round((bedNorthEdgeZ - closetSouthEdgeZ) * 1000);
+  assert.equal(closetToBedMm, 1200);
+
+  // Each 40 cm Craft nightstand placed 30 mm outside the 149 cm bed frame directly straddles z = 1.950 & z = 4.150 WCDs
+  const nsOffset = BED_CRAFT_SPEC.outerWidthM * 0.5 + 0.030 + BED_CRAFT_SPEC.nightstand.widthM * 0.5;
+  const northNsMinZ = bedCenterZ - nsOffset - BED_CRAFT_SPEC.nightstand.widthM * 0.5;
+  const northNsMaxZ = bedCenterZ - nsOffset + BED_CRAFT_SPEC.nightstand.widthM * 0.5;
+  const southNsMinZ = bedCenterZ + nsOffset - BED_CRAFT_SPEC.nightstand.widthM * 0.5;
+  const southNsMaxZ = bedCenterZ + nsOffset + BED_CRAFT_SPEC.nightstand.widthM * 0.5;
+  assert.ok(bedN.z >= northNsMinZ && bedN.z <= northNsMaxZ, 'North Craft nightstand must straddle bed_wcd_north');
+  assert.ok(bedS.z >= southNsMinZ && bedS.z <= southNsMaxZ, 'South Craft nightstand must straddle bed_wcd_south');
+});
+

@@ -329,6 +329,9 @@ export function setupLightingAndPostFX(renderer, scene, camera) {
       interiorLightsOverride = mode;
       applySunAndLighting();
     },
+    getInteriorLightsMode() {
+      return interiorLightsOverride;
+    },
     setQuality(mode) {
       qualityMode = mode;
       if (mode === 'performance') {

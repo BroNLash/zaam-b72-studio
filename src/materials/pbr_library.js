@@ -469,6 +469,130 @@ export function createWoodVeneerTextures(baseHex = '#8B7762', darkHex = '#695745
 }
 
 /**
+ * 3b. B Bright "Bed Craft" & "Nachtkast Craft" Industrial Rustic Wild Oak Melamine Generator
+ * Matches Bed_Craft_bed.pdf photos: warm honey-amber wild oak (#B07E4C) with golden sapwood flames,
+ * organic dark knots (#3A2313) with swirling grain deflection, hairline check fissures, and horizontal grain orientation.
+ */
+export function createCraftWildOakTextures(size = 512) {
+  const albedoC = document.createElement('canvas');
+  const heightC = document.createElement('canvas');
+  const roughC = document.createElement('canvas');
+  albedoC.width = heightC.width = roughC.width = size;
+  albedoC.height = heightC.height = roughC.height = size;
+  const aCtx = albedoC.getContext('2d');
+  const hCtx = heightC.getContext('2d');
+  const rCtx = roughC.getContext('2d');
+  const aImg = aCtx.createImageData(size, size);
+  const hImg = hCtx.createImageData(size, size);
+  const rImg = rCtx.createImageData(size, size);
+
+  const mid = { r: 179, g: 126, b: 74 };   // #B37E4A honey wild oak
+  const light = { r: 204, g: 154, b: 100 }; // #CC9A64 warm golden highlight
+  const dark = { r: 122, g: 78, b: 43 };    // #7A4E2B deep cathedral grain
+  const knotCol = { r: 54, g: 33, b: 19 };  // #362113 rustic dark oak knot
+
+  // Deterministic rustic knots (u along horizontal plank length, v across plank height)
+  const knots = [
+    { u: 0.19, v: 0.34, rx: 0.048, ry: 0.028, str: 1.0 },
+    { u: 0.63, v: 0.68, rx: 0.056, ry: 0.032, str: 0.95 },
+    { u: 0.84, v: 0.24, rx: 0.036, ry: 0.022, str: 0.78 },
+    { u: 0.42, v: 0.82, rx: 0.032, ry: 0.019, str: 0.70 },
+  ];
+
+  for (let y = 0; y < size; y++) {
+    const vn = y / size;
+    for (let x = 0; x < size; x++) {
+      const un = x / size;
+
+      // Subtle plank join lines (3 horizontal wild-oak staves per repeat)
+      const stavePos = (vn * 3.0) % 1.0;
+      const staveId = Math.floor(vn * 3.0);
+      const staveSeam = Math.min(stavePos, 1.0 - stavePos);
+      const seamMask = staveSeam < 0.012 ? 0.82 + (staveSeam / 0.012) * 0.18 : 1.0;
+      const staveShift = (staveId === 1 ? 7 : staveId === 2 ? -6 : 1);
+
+      // Compute grain deflection & darkening around rustic knots
+      let knotMask = 0.0;
+      let crackMask = 0.0;
+      let deflect = 0.0;
+      for (const k of knots) {
+        let du = un - k.u;
+        if (du > 0.5) du -= 1.0;
+        if (du < -0.5) du += 1.0;
+        const dv = vn - k.v;
+        const ell = Math.hypot(du / k.rx, dv / k.ry);
+        if (ell < 3.6) {
+          deflect += (dv >= 0 ? 1 : -1) * Math.exp(-ell * 0.85) * 0.055 * k.str;
+        }
+        if (ell < 1.0) {
+          const core = Math.pow(1.0 - ell, 1.35) * k.str;
+          knotMask = Math.max(knotMask, core);
+        }
+        // Hairline horizontal check fissure extending out from knot core
+        if (Math.abs(dv) < 0.0045 && Math.abs(du) < k.rx * 2.1) {
+          const cFade = (1.0 - Math.abs(du) / (k.rx * 2.1)) * (1.0 - Math.abs(dv) / 0.0045);
+          crackMask = Math.max(crackMask, cFade * 0.85 * k.str);
+        }
+      }
+
+      const vFlow = vn + deflect + Math.sin(un * Math.PI * 2.0 + staveId * 1.7) * 0.025;
+      const cat1 = Math.sin(vFlow * Math.PI * 20.0 + Math.sin(un * Math.PI * 4.0) * 1.4) * 0.5 + 0.5;
+      const cat2 = Math.sin(vFlow * Math.PI * 46.0 + un * Math.PI * 2.0) * 0.5 + 0.5;
+      const fine = Math.sin(vFlow * 310.0 + Math.sin(un * 24.0) * 2.5) * 0.5 + 0.5;
+      const pore = Math.pow(fine, 5.5);
+
+      const flame = Math.pow(cat1, 1.5) * 0.65 + cat2 * 0.35;
+      let r = mid.r + staveShift;
+      let g = mid.g + staveShift * 0.78;
+      let b = mid.b + staveShift * 0.55;
+
+      // Blend light sapwood flames & dark cathedral latewood
+      if (flame > 0.55) {
+        const lt = (flame - 0.55) / 0.45;
+        r = r * (1 - lt * 0.55) + light.r * (lt * 0.55);
+        g = g * (1 - lt * 0.55) + light.g * (lt * 0.55);
+        b = b * (1 - lt * 0.55) + light.b * (lt * 0.55);
+      } else {
+        const dt = (0.55 - flame) / 0.55;
+        r = r * (1 - dt * 0.62) + dark.r * (dt * 0.62);
+        g = g * (1 - dt * 0.62) + dark.g * (dt * 0.62);
+        b = b * (1 - dt * 0.62) + dark.b * (dt * 0.62);
+      }
+
+      // Open oak pores
+      r -= pore * 22;
+      g -= pore * 17;
+      b -= pore * 12;
+
+      // Rustic knots & check fissures
+      const kBlend = Math.min(1.0, knotMask * 0.92 + crackMask * 0.78);
+      r = (r * (1 - kBlend) + knotCol.r * kBlend) * seamMask;
+      g = (g * (1 - kBlend) + knotCol.g * kBlend) * seamMask;
+      b = (b * (1 - kBlend) + knotCol.b * kBlend) * seamMask;
+
+      const idx = (y * size + x) * 4;
+      aImg.data[idx] = clampByte(r);
+      aImg.data[idx + 1] = clampByte(g);
+      aImg.data[idx + 2] = clampByte(b);
+      aImg.data[idx + 3] = 255;
+
+      const hv = clampByte((206 - pore * 65 - (1 - flame) * 24 - kBlend * 58) * seamMask);
+      hImg.data[idx] = hImg.data[idx + 1] = hImg.data[idx + 2] = hv;
+      hImg.data[idx + 3] = 255;
+
+      // Satin melamine finish (0.44 base, 0.68 in pores/knots)
+      const rv = clampByte((0.44 + pore * 0.16 + kBlend * 0.18 + (1 - seamMask) * 0.2) * 255);
+      rImg.data[idx] = rImg.data[idx + 1] = rImg.data[idx + 2] = rv;
+      rImg.data[idx + 3] = 255;
+    }
+  }
+  aCtx.putImageData(aImg, 0, 0);
+  hCtx.putImageData(hImg, 0, 0);
+  rCtx.putImageData(rImg, 0, 0);
+  return { albedoCanvas: albedoC, heightCanvas: heightC, roughCanvas: roughC };
+}
+
+/**
  * 4. Fine Micro-Texture Normal Generators (Plaster Wall, Composiet Raven Quartz, Woven Boucle Fabric, Blok B1 Brick)
  */
 export function createMicroNoiseHeightCanvas(size = 256, scale = 1.0, seed = 42) {
@@ -627,6 +751,12 @@ export class B72MaterialLibrary {
     const walnut = createWoodVeneerTextures('#584334', '#38281D', 512);
     this.walnutAlbedo = configureTexture(walnut.albedoCanvas, 1, 1, true);
     this.walnutNormal = heightCanvasToNormalTexture(walnut.heightCanvas, 1.3, 1, 1);
+
+    // 4b. B Bright "Bed Craft" Industrial Rustic Wild Oak Melamine
+    const craftOak = createCraftWildOakTextures(512);
+    this.craftOakAlbedo = configureTexture(craftOak.albedoCanvas, 1, 1, true);
+    this.craftOakRough = configureTexture(craftOak.roughCanvas, 1, 1, false);
+    this.craftOakNormal = heightCanvasToNormalTexture(craftOak.heightCanvas, 1.55, 1, 1);
 
     // 5. Fabric weave normal
     this.fabricNormal = heightCanvasToNormalTexture(createFabricHeightCanvas(256), 1.3, 8, 8);
@@ -795,6 +925,16 @@ export class B72MaterialLibrary {
       normalScale: new THREE.Vector2(0.55, 0.55),
       roughness: 0.48,
       clearcoat: 0.14,
+    });
+    this.craftWildOak = new THREE.MeshPhysicalMaterial({
+      map: this.craftOakAlbedo,
+      roughnessMap: this.craftOakRough,
+      normalMap: this.craftOakNormal,
+      normalScale: new THREE.Vector2(0.72, 0.72),
+      roughness: 1.0, // modulated by craftOakRough (~0.44-0.68)
+      metalness: 0.0,
+      clearcoat: 0.10,
+      clearcoatRoughness: 0.42,
     });
 
     // Physical Glass Variants (CONNECTION G4 clear panes, Exterior HR++, Shower Screen, Wine Cooler)

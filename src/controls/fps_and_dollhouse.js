@@ -471,6 +471,10 @@ export function setupPlayerAndControls(camera, domElement, scene, shell, furnitu
         y: camera.position.y,
         z: camera.position.z,
         yaw: player.yaw,
+        pitch: player.pitch,
+        yawDeg: Number(THREE.MathUtils.radToDeg(player.yaw).toFixed(1)),
+        pitchDeg: Number(THREE.MathUtils.radToDeg(player.pitch).toFixed(1)),
+        isCrouching: player.isCrouching,
         mode: player.mode,
       };
     },

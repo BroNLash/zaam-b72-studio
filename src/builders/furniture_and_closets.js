@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { BED_CRAFT_SPEC } from '../bim/b72_asbuilt_schema.js';
 
 function rBox(w, h, d, mat, rad = 0.015, cast = true) {
   const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, rad), mat);
@@ -27,6 +28,7 @@ export const SOFA_SWATCHES = [
 
 export const CLOSET_FINISHES = [
   { id: 'white_lion', name: 'Mat Wit (EBC White Lion)', hex: '#F3F3EF' },
+  { id: 'craft_eiken', name: 'Craft Rustiek Eiken + Zwart profiel (Bed match)', type: 'craft_oak' },
   { id: 'kristalgrijs', name: 'Kristalgrijs (Bruynzeel match)', hex: '#DCDEDC' },
   { id: 'natural_oak', name: 'Naturel Eiken Fineer', type: 'oak' },
   { id: 'nebraska_eiken', name: 'Nebraska Eiken (Badkamer match)', type: 'nebraska' },
@@ -35,7 +37,7 @@ export const CLOSET_FINISHES = [
 
 /**
  * Build Apartment B72 Interactive Closet, Living/Bedroom Furniture, Curtains, Surround Speakers & Clearance Checker
- * Pre-seeded to Brendan's exact 2025-06-26 as-built electrical & surround-sound layout!
+ * Pre-seeded to Brendan's exact 2025-06-26 as-built electrical, surround-sound & B Bright Bed Craft (140x200) layout!
  */
 export function buildFurnitureAndClosets(mats, shell = null) {
   const root = new THREE.Group();
@@ -44,9 +46,11 @@ export function buildFurnitureAndClosets(mats, shell = null) {
   const interactives = [];
   const movableItems = new Map();
 
-  // State for dynamic configurator controls
+  // State for dynamic configurator controls & automated interior architect styling
   const state = {
     sofaHex: '#DCD5C7',
+    sofaAccentHex: '#7F8A78',
+    rugHex: '#E4DFD5',
     sofaStyle: 'straight_180', // 'straight_180' | 'chaise_180'
     tvInches: 65,              // 55 | 65 | 75
     showSurroundSpeakers: true,
@@ -61,7 +65,11 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     closetFinish: 'white_lion',
     closetDoorType: 'hinged',  // 'hinged' | 'sliding_mirror'
     closetOpen: false,
-    bedWidthCm: 160,           // 160 | 180
+    bedWidthCm: 140,           // 140 (selected Bed Craft!) | 160 | 180
+    nightstandStyle: 'craft_2laden', // 'craft_2laden' | 'floating_oak' | 'none'
+    duvetHex: '#BDB6AA',
+    bedThrowHex: '#474543',
+    bedAccentPillowHex: '#8C9385',
     showBedroomDesk: true,
     showBalconySet: true,
   };
@@ -70,7 +78,7 @@ export function buildFurnitureAndClosets(mats, shell = null) {
   // 1. LIVING ROOM: 180 cm SOFA BETWEEN 1250+vl SURROUND SPEAKERS (z = 2.65..4.45)
   // =========================================================================
   const sofaMat = mats.createUpholsteryMaterial(state.sofaHex, 0.88);
-  const cushionAccentMat = mats.createUpholsteryMaterial('#7F8A78', 0.85);
+  const cushionAccentMat = mats.createUpholsteryMaterial(state.sofaAccentHex, 0.85);
   const sofaGroup = new THREE.Group();
   // East wall inner face is x = 4.600; sofa depth 0.92 m -> center at x = 4.11, z = 3.550 (exact midpoint of 2.650 & 4.450!)
   sofaGroup.position.set(4.11, 0, 3.550);
@@ -79,6 +87,7 @@ export function buildFurnitureAndClosets(mats, shell = null) {
   function rebuildSofa() {
     while (sofaGroup.children.length) sofaGroup.remove(sofaGroup.children[0]);
     sofaMat.color.set(state.sofaHex);
+    cushionAccentMat.color.set(state.sofaAccentHex || '#7F8A78');
     const L = 1.800; // Brendan's exact 180 cm sofa length!
     const D = 0.920;
 
@@ -102,7 +111,7 @@ export function buildFurnitureAndClosets(mats, shell = null) {
       arm.position.set(-0.01, 0.43, sz * (L * 0.5 - 0.08));
       sofaGroup.add(arm);
     }
-    // 2 plush 74 cm seat cushions + 2 back cushions + 2 throw pillows
+    // 2 plush 74 cm seat cushions + 2 back cushions + 2 accent throw pillows
     for (const sz of [-0.37, 0.37]) {
       const isChaise = state.sofaStyle === 'chaise_180' && sz > 0;
       const seatD = isChaise ? D + 0.52 : D - 0.22;
@@ -125,6 +134,11 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     throwP.position.set(0.10, 0.52, -0.56);
     throwP.rotation.y = 0.28;
     sofaGroup.add(throwP);
+
+    const throwP2 = rBox(0.10, 0.28, 0.31, cushionAccentMat, 0.045);
+    throwP2.position.set(0.11, 0.50, 0.55);
+    throwP2.rotation.y = -0.24;
+    sofaGroup.add(throwP2);
 
     sofaGroup.traverse((c) => {
       if (c.isMesh) {
@@ -220,7 +234,7 @@ export function buildFurnitureAndClosets(mats, shell = null) {
   // 3. RUG, COFFEE TABLE, OPTIONAL DINING TABLE & BALCONY BISTRO SET
   // =========================================================================
   // Textured Warm Wool Area Rug under living lounge
-  const rugMat = mats.createUpholsteryMaterial('#E4DFD5', 0.95);
+  const rugMat = mats.createUpholsteryMaterial(state.rugHex, 0.95);
   const rug = rBox(2.35, 0.014, 2.25, rugMat, 0.005, false);
   rug.position.set(2.85, 0.007, 3.55);
   root.add(rug);
@@ -327,6 +341,7 @@ export function buildFurnitureAndClosets(mats, shell = null) {
 
   function getClosetMaterial() {
     switch (state.closetFinish) {
+      case 'craft_eiken': return mats.craftWildOak;
       case 'kristalgrijs': return mats.bruynzeelKristalgrijs;
       case 'natural_oak': return mats.naturalOak;
       case 'nebraska_eiken': return mats.nebraskaEiken;
@@ -341,10 +356,11 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     const D = 0.600;
     const cH = state.closetHeightCm / 100; // 2.36 or 2.55 m
     const cMat = getClosetMaterial();
-    const interiorMat = mats.naturalOak;
+    const isCraft = state.closetFinish === 'craft_eiken';
+    const interiorMat = isCraft ? mats.craftWildOak : mats.naturalOak;
 
     // Carcass shell (top, bottom, sides, back, center divider) so opening doors shows rich PAX interior!
-    closetGroup.add(sBox(-W * 0.5, W * 0.5, 0, 0.07, -D * 0.5, D * 0.5 - 0.02, cMat)); // Plinth
+    closetGroup.add(sBox(-W * 0.5, W * 0.5, 0, 0.07, -D * 0.5, D * 0.5 - 0.02, isCraft ? mats.matteBlackMetal : cMat)); // Plinth
     closetGroup.add(sBox(-W * 0.5, -W * 0.5 + 0.018, 0.07, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
     closetGroup.add(sBox(W * 0.5 - 0.018, W * 0.5, 0.07, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
     closetGroup.add(sBox(-W * 0.5, W * 0.5, cH - 0.018, cH, -D * 0.5, D * 0.5 - 0.02, cMat));
@@ -385,16 +401,28 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     if (state.closetDoorType === 'sliding_mirror') {
       const leafW = W * 0.5 + 0.01;
       const slideOffset = state.closetOpen ? leafW * 0.78 : 0;
-      const leftDoor = rBox(leafW, cH - 0.075, 0.022, cMat, 0.002);
-      leftDoor.position.set(-W * 0.25 + slideOffset, 0.07 + (cH - 0.075) * 0.5, D * 0.5 - 0.012);
+      const doorH = cH - 0.075;
+      const leftCenterY = 0.07 + doorH * 0.5;
+      const leftX = -W * 0.25 + slideOffset;
+      const leftDoor = rBox(leafW, doorH, 0.022, cMat, 0.002);
+      leftDoor.position.set(leftX, leftCenterY, D * 0.5 - 0.012);
       closetGroup.add(leftDoor);
 
-      const rightDoor = rBox(leafW, cH - 0.075, 0.022, mirrorSurfaceMat, 0.002);
-      rightDoor.position.set(W * 0.25, 0.07 + (cH - 0.075) * 0.5, D * 0.5 + 0.012);
+      const rightDoor = rBox(leafW, doorH, 0.022, mirrorSurfaceMat, 0.002);
+      rightDoor.position.set(W * 0.25, leftCenterY, D * 0.5 + 0.012);
       closetGroup.add(rightDoor);
+
+      if (isCraft) {
+        // B Bright Schuifdeurkast Craft matte-black vertical edge profiles
+        for (const sx of [-1, 1]) {
+          closetGroup.add(sBox(leftX + sx * (leafW * 0.5 - 0.008), leftX + sx * leafW * 0.5, 0.07, cH - 0.005, D * 0.5 - 0.024, D * 0.5 + 0.002, mats.matteBlackMetal));
+          closetGroup.add(sBox(W * 0.25 + sx * (leafW * 0.5 - 0.008), W * 0.25 + sx * leafW * 0.5, 0.07, cH - 0.005, D * 0.5, D * 0.5 + 0.025, mats.matteBlackMetal));
+        }
+      }
     } else {
-      // 4 Hinged Doors (47 cm each) with long sleek vertical matte-black / brushed RVS pulls
+      // 4 Hinged Doors (47 cm each) with long sleek vertical matte-black pulls (+ black edge trim for Kast Craft)
       const doorW = W / 4;
+      const leafH = cH - 0.074;
       for (let i = 0; i < 4; i++) {
         const hingeLeft = i % 2 === 0;
         const hx = -W * 0.5 + i * doorW + (hingeLeft ? 0.002 : doorW - 0.002);
@@ -403,9 +431,15 @@ export function buildFurnitureAndClosets(mats, shell = null) {
         if (state.closetOpen) {
           piv.rotation.y = hingeLeft ? -Math.PI * 0.52 : Math.PI * 0.52;
         }
-        const leaf = rBox(doorW - 0.004, cH - 0.074, 0.020, cMat, 0.002);
-        leaf.position.set(hingeLeft ? doorW * 0.5 : -doorW * 0.5, (cH - 0.074) * 0.5, 0);
+        const leaf = rBox(doorW - 0.004, leafH, 0.020, cMat, 0.002);
+        const cx = hingeLeft ? doorW * 0.5 : -doorW * 0.5;
+        leaf.position.set(cx, leafH * 0.5, 0);
         piv.add(leaf);
+
+        if (isCraft) {
+          const edgeX = hingeLeft ? doorW - 0.008 : -doorW + 0.008;
+          piv.add(sBox(edgeX - 0.006, edgeX + 0.006, 0, leafH, -0.011, 0.012, mats.matteBlackMetal));
+        }
 
         const pull = sBox(-0.006, 0.006, 0.72, 1.32, 0.012, 0.028, mats.matteBlackMetal);
         pull.position.x = hingeLeft ? doorW - 0.038 : -doorW + 0.038;
@@ -435,87 +469,300 @@ export function buildFurnitureAndClosets(mats, shell = null) {
   });
 
   // =========================================================================
-  // 5. BEDROOM: DOUBLE BED (160/180 x 200 cm) ALIGNED TO 2200 mm EAST OUTLETS!
-  //    East outlets at z = 1.950 & z = 4.150 -> Bed centered at z = 3.050!
+  // 5. BEDROOM: B BRIGHT "BED CRAFT" (140x200 SELECTED, 149x208x97 cm OUTER)
+  //    + 2x "NACHTKAST CRAFT 2 LADEN" (40x48x43 cm) OVER 2200 mm EAST WCDs!
   // =========================================================================
   const bedGroup = new THREE.Group();
-  // Headboard against East party wall x = 7.580 -> center x = 6.50, z = 3.050
-  bedGroup.position.set(6.50, 0, 3.050);
+  // Headboard back (+1.040 m) flush against East party wall x = 7.580 -> center x = 6.540, z = 3.050
+  bedGroup.position.set(6.540, 0, 3.050);
   root.add(bedGroup);
+
+  const fittedSheetMat = mats.createUpholsteryMaterial('#49494C', 0.90);
+  const duvetMat = mats.createUpholsteryMaterial(state.duvetHex, 0.90);
+  const bedThrowMat = mats.createUpholsteryMaterial(state.bedThrowHex, 0.88);
+  const bedThrowFringeMat = mats.createUpholsteryMaterial('#C7C0B3', 0.92);
+  const bedAccentPillowMat = mats.createUpholsteryMaterial(state.bedAccentPillowHex, 0.86);
+  const bedPatternPillowMat = mats.createUpholsteryMaterial('#2B2A2C', 0.85);
+
+  movableItems.set('bedroom_bed', {
+    id: 'bedroom_bed',
+    label: 'B Bright Bed Craft + Nachtkastjes',
+    group: bedGroup,
+    halfW: BED_CRAFT_SPEC.outerLengthM * 0.5, // 1.040 m
+    halfD: BED_CRAFT_SPEC.outerWidthM * 0.5,  // 0.745 m at 140 cm
+    maxY: BED_CRAFT_SPEC.headboardHeightM,    // 0.970 m
+    room: 'slaapkamer',
+  });
+
+  function buildCraftNightstand(nsCenterX, nsCenterZ) {
+    const ns = BED_CRAFT_SPEC.nightstand;
+    const g = new THREE.Group();
+    g.position.set(nsCenterX, 0, nsCenterZ);
+
+    const D = ns.depthM;      // 0.430 m along X
+    const H = ns.heightM;     // 0.480 m along Y (exact match to 48 cm Bed Craft rail top!)
+    const W = ns.widthM;      // 0.400 m along Z
+    const sledH = ns.sledHeightM; // 0.215 m steel U-sled leg height
+    const barW = 0.036;       // 36 mm wide flat steel bar
+    const barT = 0.011;       // 11 mm steel thickness
+    const pT = 0.016;         // 16 mm wild-oak melamine carcass panels
+
+    // 1. Two Side-Oriented Matte-Black Flat-Steel U-Sleds (left & right sides running front-to-back along X!)
+    for (const sz of [-1, 1]) {
+      const zOut = sz * (W * 0.5 - 0.004);
+      const zIn = zOut - sz * barW;
+      const zMin = Math.min(zOut, zIn);
+      const zMax = Math.max(zOut, zIn);
+      const xFront = -D * 0.5 + 0.010;
+      const xBack = D * 0.5 - 0.010;
+      // Bottom floor runner bar along X
+      g.add(sBox(xFront, xBack, 0.000, barT, zMin, zMax, mats.matteBlackMetal));
+      // Front vertical flat bar
+      g.add(sBox(xFront, xFront + barT, barT, sledH + 0.004, zMin, zMax, mats.matteBlackMetal));
+      // Rear vertical flat bar
+      g.add(sBox(xBack - barT, xBack, barT, sledH + 0.004, zMin, zMax, mats.matteBlackMetal));
+    }
+
+    // 2. Rustic Wild-Oak Carcass (y = 0.215 .. 0.480 m, top flush with Bed Craft rail!)
+    // Bottom plate, top plate, left/right side cheeks, and dark inner drawer shadow cavity
+    g.add(sBox(-D * 0.5, D * 0.5, sledH, sledH + pT, -W * 0.5, W * 0.5, mats.craftWildOak));
+    g.add(sBox(-D * 0.5, D * 0.5, H - pT, H, -W * 0.5, W * 0.5, mats.craftWildOak));
+    g.add(sBox(-D * 0.5 + 0.002, D * 0.5, sledH + pT, H - pT, -W * 0.5, -W * 0.5 + pT, mats.craftWildOak));
+    g.add(sBox(-D * 0.5 + 0.002, D * 0.5, sledH + pT, H - pT, W * 0.5 - pT, W * 0.5, mats.craftWildOak));
+    g.add(sBox(-D * 0.5 + 0.018, D * 0.5 - 0.004, sledH + pT, H - pT, -W * 0.5 + pT, W * 0.5 - pT, mats.cabinetShadowGap));
+
+    // 3. Two Equal Wild-Oak Drawer Fronts + Matte-Black Horizontal Bar Pulls (facing -X into bedroom!)
+    const cavY0 = sledH + pT + 0.003;
+    const cavY1 = H - pT - 0.003;
+    const cavMid = (cavY0 + cavY1) * 0.5;
+    const drwW = W - pT * 2 - 0.005;
+    const drwRanges = [
+      [cavY0, cavMid - 0.002],
+      [cavMid + 0.002, cavY1],
+    ];
+    for (const [dy0, dy1] of drwRanges) {
+      const dh = dy1 - dy0;
+      const front = rBox(0.018, dh, drwW, mats.craftWildOak, 0.002);
+      front.position.set(-D * 0.5 + 0.011, (dy0 + dy1) * 0.5, 0);
+      g.add(front);
+
+      // Sleek 155 mm matte-black flat horizontal drawer handle
+      const pullY = (dy0 + dy1) * 0.5 + 0.006;
+      g.add(sBox(-D * 0.5 - 0.014, -D * 0.5 - 0.005, pullY - 0.0045, pullY + 0.0045, -0.078, 0.078, mats.matteBlackMetal));
+      for (const pz of [-0.062, 0.062]) {
+        g.add(sBox(-D * 0.5 - 0.005, -D * 0.5 + 0.003, pullY - 0.004, pullY + 0.004, pz - 0.005, pz + 0.005, mats.matteBlackMetal));
+      }
+    }
+
+    // 4. Warm Industrial Bedside Lamp resting on the 48 cm Craft Nightstand top
+    const lampX = 0.03;
+    const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.068, 0.018, 20), mats.matteBlackMetal);
+    lampBase.position.set(lampX, H + 0.009, 0);
+    g.add(lampBase);
+    const lampStem = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.009, 0.16, 12), mats.matteBlackMetal);
+    lampStem.position.set(lampX, H + 0.095, 0);
+    g.add(lampStem);
+    const shadeMat = new THREE.MeshStandardMaterial({
+      color: 0xf7f0e4,
+      emissive: 0xffca80,
+      emissiveIntensity: 0.42,
+      roughness: 0.82,
+    });
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.112, 0.145, 22), shadeMat);
+    shade.position.set(lampX, H + 0.21, 0);
+    shade.castShadow = true;
+    g.add(shade);
+
+    return g;
+  }
 
   function rebuildBed() {
     while (bedGroup.children.length) bedGroup.remove(bedGroup.children[0]);
-    const bW = state.bedWidthCm / 100; // 1.60 or 1.80 m (along Z axis!)
-    const bL = 2.10;                   // along X axis (headboard at +X = 1.05 -> x = 7.55)
-    const frameMat = mats.createUpholsteryMaterial('#B4ABA0', 0.9);
-    const sheetMat = mats.createUpholsteryMaterial('#F5F4F0', 0.92);
-    const throwMat = mats.createUpholsteryMaterial('#7F897B', 0.88);
+    const bW = (state.bedWidthCm || 140) / 100;           // 1.40 m selected (or 1.60 / 1.80 comparison)
+    const outerW = bW + BED_CRAFT_SPEC.frameWidthAddM;    // 1.490 m outer width at 140x200!
+    const outerL = BED_CRAFT_SPEC.outerLengthM;           // 2.080 m outer length (-1.040 .. +1.040)
+    const railBotY = BED_CRAFT_SPEC.sledHeightM;          // 0.200 m
+    const railTopY = BED_CRAFT_SPEC.railTopHeightM;       // 0.480 m (Instaphoogte: 48 cm)
+    const headTopY = BED_CRAFT_SPEC.headboardHeightM;     // 0.970 m (Hoogte hoofdbord: 97 cm)
+    const headT = BED_CRAFT_SPEC.headboardThicknessM;     // 0.040 m
+    const footT = BED_CRAFT_SPEC.footboardThicknessM;     // 0.040 m
+    const sideT = BED_CRAFT_SPEC.sideRailThicknessM;      // 0.045 m
 
-    // Upholstered bed frame + headboard against East wall
-    const frame = rBox(bL, 0.28, bW + 0.08, frameMat, 0.025);
-    frame.position.set(0, 0.18, 0);
-    bedGroup.add(frame);
+    duvetMat.color.set(state.duvetHex || '#BDB6AA');
+    bedThrowMat.color.set(state.bedThrowHex || '#474543');
+    bedAccentPillowMat.color.set(state.bedAccentPillowHex || '#8C9385');
 
-    const headboard = rBox(0.11, 1.06, bW + 0.12, frameMat, 0.03);
-    headboard.position.set(bL * 0.5 - 0.04, 0.54, 0);
+    // 1. FRONT MATTE-BLACK FLAT-STEEL U-SLED LEG (Sledepoot: 58x14 mm flat bar, 20 cm high)
+    const sledBarW = BED_CRAFT_SPEC.sledBarWidthM;        // 0.058 m along X
+    const sledBarT = BED_CRAFT_SPEC.sledBarThicknessM;    // 0.014 m steel thickness
+    const sledX0 = -outerL * 0.5 + 0.032;                 // Inset 32 mm behind oak footboard face
+    const sledX1 = sledX0 + sledBarW;
+    const sledHalfZ = outerW * 0.5 - 0.068;               // Inset 68 mm from outer side edges
+
+    // Continuous bottom floor runner across width + left & right vertical uprights
+    bedGroup.add(sBox(sledX0, sledX1, 0.000, sledBarT, -sledHalfZ, sledHalfZ, mats.matteBlackMetal));
+    bedGroup.add(sBox(sledX0, sledX1, sledBarT, railBotY + 0.008, -sledHalfZ, -sledHalfZ + sledBarT, mats.matteBlackMetal));
+    bedGroup.add(sBox(sledX0, sledX1, sledBarT, railBotY + 0.008, sledHalfZ - sledBarT, sledHalfZ, mats.matteBlackMetal));
+
+    // Rear wall support legs under headboard junction + recessed longitudinal center support beam (middenbalk)
+    const rearX1 = outerL * 0.5 - 0.025;
+    const rearX0 = rearX1 - sledBarW;
+    bedGroup.add(sBox(rearX0, rearX1, 0.000, railBotY + 0.008, -sledHalfZ, -sledHalfZ + 0.028, mats.matteBlackMetal));
+    bedGroup.add(sBox(rearX0, rearX1, 0.000, railBotY + 0.008, sledHalfZ - 0.028, sledHalfZ, mats.matteBlackMetal));
+    bedGroup.add(sBox(sledX1, rearX0, 0.182, 0.212, -0.020, 0.020, mats.matteBlackMetal));
+    bedGroup.add(sBox(-0.020, 0.020, 0.000, 0.185, -0.020, 0.020, mats.matteBlackMetal));
+
+    // 2. RUSTIC WILD-OAK FRAME: HIGH SOLID FOOTBOARD, SIDE RAILS (y = 20..48 cm) & 97 cm HEADBOARD
+    // High solid footboard ("mooie hoge voorkant")
+    const footboard = rBox(footT, railTopY - railBotY, outerW, mats.craftWildOak, 0.0025);
+    footboard.position.set(-outerL * 0.5 + footT * 0.5, (railBotY + railTopY) * 0.5, 0);
+    bedGroup.add(footboard);
+
+    // Left & Right 200 cm oak side rails (y = 0.200 .. 0.480 m)
+    const sideLen = outerL - footT - headT + 0.004;
+    const sideCenterX = (-outerL * 0.5 + footT + outerL * 0.5 - headT) * 0.5;
+    for (const sz of [-1, 1]) {
+      const rail = rBox(sideLen, railTopY - railBotY, sideT, mats.craftWildOak, 0.0025);
+      rail.position.set(sideCenterX, (railBotY + railTopY) * 0.5, sz * (outerW * 0.5 - sideT * 0.5));
+      bedGroup.add(rail);
+    }
+
+    // Flat-top rustic wild-oak headboard slab (y = 0.200 .. 0.970 m, flush against East wall at +outerL*0.5)
+    const headboard = rBox(headT, headTopY - railBotY, outerW, mats.craftWildOak, 0.0025);
+    headboard.position.set(outerL * 0.5 - headT * 0.5, (railBotY + headTopY) * 0.5, 0);
     bedGroup.add(headboard);
 
-    // Mattress + duvet + end throw + 4 pillows
-    const mattress = rBox(2.00, 0.22, bW, sheetMat, 0.04);
-    mattress.position.set(-0.02, 0.40, 0);
+    // Recessed dark slatted base liner inside frame
+    bedGroup.add(sBox(-outerL * 0.5 + footT, outerL * 0.5 - headT, 0.290, 0.312, -bW * 0.5, bW * 0.5, mats.cabinetShadowGap, false));
+
+    // 3. RECESSED CHARCOAL MATTRESS + WASHED LINEN DUVET + LAYERED PILLOWS + FRINGED THROW BLANKET
+    // Charcoal fitted-sheet mattress sitting inside oak rails (protrudes ~7.4 cm above 48 cm rail to y = 55.4 cm)
+    const mattress = rBox(1.992, 0.234, bW - 0.006, fittedSheetMat, 0.032);
+    mattress.position.set(sideCenterX, 0.437, 0);
     bedGroup.add(mattress);
 
-    const duvet = rBox(1.48, 0.08, bW + 0.04, sheetMat, 0.035);
-    duvet.position.set(-0.26, 0.51, 0);
+    // Washed linen duvet draping down to 48 cm oak rail (exposing charcoal fitted sheet at head end under pillows!)
+    const duvetW = bW + 0.052;
+    const duvet = rBox(1.48, 0.132, duvetW, duvetMat, 0.044);
+    duvet.position.set(-0.265, 0.541, 0); // spans x = -1.005 .. +0.475, y = 0.475 .. 0.607
     bedGroup.add(duvet);
 
-    const blanket = rBox(0.58, 0.09, bW + 0.06, throwMat, 0.03);
-    blanket.position.set(-0.72, 0.515, 0);
-    bedGroup.add(blanket);
+    const duvetFold = rBox(0.24, 0.036, duvetW + 0.010, duvetMat, 0.018);
+    duvetFold.position.set(0.38, 0.612, 0);
+    bedGroup.add(duvetFold);
 
-    for (const pz of [-bW * 0.25, bW * 0.25]) {
-      const pil = rBox(0.36, 0.14, 0.62, sheetMat, 0.05);
-      pil.position.set(0.74, 0.56, pz);
-      pil.rotation.z = -0.18;
+    // Two main sleeping pillows against wild-oak headboard
+    const mainPilW = bW <= 1.45 ? 0.58 : 0.65;
+    for (const pz of [-bW * 0.24, bW * 0.24]) {
+      const pil = rBox(0.35, 0.135, mainPilW, duvetMat, 0.048);
+      pil.position.set(0.77, 0.625, pz);
+      pil.rotation.z = -0.24;
       bedGroup.add(pil);
     }
 
-    // 2 Floating Natural Oak Nightstands + Warm Bedside Lamps right over the z = 1.95 & z = 4.15 outlets!
-    for (const side of [-1, 1]) {
-      const nz = side * (bW * 0.5 + 0.28);
-      const ns = rBox(0.38, 0.18, 0.44, mats.naturalOak, 0.01);
-      ns.position.set(bL * 0.5 - 0.22, 0.44, nz);
-      bedGroup.add(ns);
+    // Layered accent cushions (matches Bed Craft styling photo & responds to Interior Architect 10% accent!)
+    const accentPil = rBox(0.22, 0.125, 0.52, bedAccentPillowMat, 0.042);
+    accentPil.position.set(0.58, 0.622, -0.10);
+    accentPil.rotation.z = -0.18;
+    accentPil.rotation.y = 0.06;
+    bedGroup.add(accentPil);
 
-      const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 16), mats.brushedBrass);
-      lampBase.position.set(bL * 0.5 - 0.22, 0.60, nz);
-      bedGroup.add(lampBase);
-      const shadeMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, emissive: 0xffcf88, emissiveIntensity: 0.45, roughness: 0.8 });
-      const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.16, 20), shadeMat);
-      shade.position.set(bL * 0.5 - 0.22, 0.74, nz);
-      bedGroup.add(shade);
+    const patternPil = rBox(0.20, 0.135, 0.42, bedPatternPillowMat, 0.038);
+    patternPil.position.set(0.66, 0.638, bW * 0.21);
+    patternPil.rotation.z = -0.22;
+    patternPil.rotation.y = -0.10;
+    bedGroup.add(patternPil);
+
+    // Continuous L-draped knit throw blanket wrapping smoothly over the South-West foot corner + fringe hem
+    const throwW = Math.min(bW * 0.44, 0.62);
+    const throwCenterZ = bW * 0.22;
+    const throwFootX = -outerL * 0.5 - 0.012; // -1.052 (just outside -1.040 oak footboard face)
+    const throwStartX = -0.56;
+    const throwSpanX = throwStartX - throwFootX; // ~0.492 m continuous top Runner
+
+    const throwTop = rBox(throwSpanX, 0.026, throwW, bedThrowMat, 0.012);
+    throwTop.position.set((throwStartX + throwFootX) * 0.5, 0.610, throwCenterZ);
+    bedGroup.add(throwTop);
+
+    // Rounded corner bend where throw folds over the footboard edge
+    const throwCorner = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.020, 0.020, throwW - 0.008, 14),
+      bedThrowMat
+    );
+    throwCorner.rotation.x = Math.PI / 2;
+    throwCorner.position.set(throwFootX + 0.008, 0.602, throwCenterZ);
+    throwCorner.castShadow = true;
+    bedGroup.add(throwCorner);
+
+    // Continuous vertical waterfall drape down front of 48 cm oak footboard (stops at y = 0.255 so 20 cm black U-sled is clear!)
+    const throwDropTopY = 0.604;
+    const throwDropBotY = 0.255;
+    const throwFront = rBox(0.024, throwDropTopY - throwDropBotY, throwW, bedThrowMat, 0.011);
+    throwFront.position.set(throwFootX, (throwDropTopY + throwDropBotY) * 0.5, throwCenterZ);
+    bedGroup.add(throwFront);
+
+    const fringeCount = 11;
+    const fringeSpan = throwW * 0.88;
+    for (let fi = 0; fi < fringeCount; fi++) {
+      const fz = throwCenterZ - fringeSpan * 0.5 + (fi / (fringeCount - 1)) * fringeSpan;
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.0038, 0.0028, 0.068, 6), bedThrowFringeMat);
+      tassel.position.set(throwFootX - 0.003, throwDropBotY - 0.030, fz);
+      tassel.rotation.x = fi % 2 === 0 ? 0.05 : -0.04;
+      bedGroup.add(tassel);
     }
+
+    // 4. MATCHING NIGHTSTANDS OVER EAST-WALL 2200 mm BEDSIDE OUTLETS (z = 1.950 & z = 4.150)
+    if (state.nightstandStyle === 'craft_2laden') {
+      const ns = BED_CRAFT_SPEC.nightstand;
+      const nsCenterX = outerL * 0.5 - 0.012 - ns.depthM * 0.5; // +0.813 m
+      const nsOffsetZ = outerW * 0.5 + 0.030 + ns.widthM * 0.5; // 0.975 m at 140 cm -> z = 2.075 & 4.025!
+      for (const side of [-1, 1]) {
+        bedGroup.add(buildCraftNightstand(nsCenterX, side * nsOffsetZ));
+      }
+    } else if (state.nightstandStyle === 'floating_oak') {
+      const nsCenterX = outerL * 0.5 - 0.21;
+      const nsOffsetZ = outerW * 0.5 + 0.25;
+      for (const side of [-1, 1]) {
+        const nz = side * nsOffsetZ;
+        const nsBox = rBox(0.38, 0.18, 0.42, mats.naturalOak, 0.01);
+        nsBox.position.set(nsCenterX, 0.39, nz);
+        bedGroup.add(nsBox);
+
+        const lampBase = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.065, 0.14, 16), mats.brushedBrass);
+        lampBase.position.set(nsCenterX, 0.55, nz);
+        bedGroup.add(lampBase);
+        const shadeMat = new THREE.MeshStandardMaterial({ color: 0xfaf3e6, emissive: 0xffcf88, emissiveIntensity: 0.45, roughness: 0.8 });
+        const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 0.16, 20), shadeMat);
+        shade.position.set(nsCenterX, 0.69, nz);
+        bedGroup.add(shade);
+      }
+    }
+
+    // Update dynamic collider dimensions whenever bed width changes
+    const bedItem = movableItems.get('bedroom_bed');
+    if (bedItem) {
+      bedItem.halfW = outerL * 0.5;
+      bedItem.halfD = outerW * 0.5;
+      bedItem.maxY = headTopY;
+    }
+
+    const nsLabel = state.nightstandStyle === 'craft_2laden'
+      ? ' + 2× Nachtkast Craft 2 laden (40×48×43 cm)'
+      : state.nightstandStyle === 'floating_oak'
+        ? ' + 2× Zwevend nachtkastje'
+        : '';
 
     bedGroup.traverse((c) => {
       if (c.isMesh) {
         c.userData = {
           interactiveType: 'furniture',
           itemId: 'bedroom_bed',
-          label: `Tweepersoonsbed ${state.bedWidthCm}×200 cm + 2 nachtkastjes (tussen 220 cm WCD's)`,
+          label: `B Bright Bed Craft ${state.bedWidthCm}×200 cm (buitenmaat ${Math.round(outerW * 100)}×208×97 cm, wild eiken & zwart staal)${nsLabel}`,
         };
       }
     });
   }
   rebuildBed();
-  movableItems.set('bedroom_bed', {
-    id: 'bedroom_bed',
-    label: 'Bed + Nachtkastjes',
-    group: bedGroup,
-    halfW: 1.05,
-    halfD: 0.88,
-    maxY: 0.95,
-    room: 'slaapkamer',
-  });
 
   // Optional West-Wall Compact Desk / Dresser at the 2x Cat-6 Media Hub (x = 4.98, z = 3.35)
   const deskGroup = new THREE.Group();
@@ -812,25 +1059,36 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     return boxes;
   }
 
+  // Record default furniture transforms so nudged/rotated layouts can be delta-encoded & restored cleanly
+  const defaultTransforms = new Map();
+  for (const [id, item] of movableItems.entries()) {
+    defaultTransforms.set(id, {
+      x: Number(item.group.position.x.toFixed(3)),
+      z: Number(item.group.position.z.toFixed(3)),
+      rotDeg: Number(THREE.MathUtils.radToDeg(item.group.rotation.y).toFixed(1)),
+    });
+  }
+
   function evaluateClearances() {
     const reports = [];
-    // 1. Bedroom walkway between North-wall Closet (z = 1.105) and North side of Bed
-    const bW = state.bedWidthCm / 100;
-    const bedNorthEdge = bedGroup.position.z - bW * 0.5 - 0.04;
+    // 1. Bedroom walkway between North-wall Closet (z = 1.105) and North side of Bed Craft (outerW = bW + 9 cm)
+    const bW = (state.bedWidthCm || 140) / 100;
+    const outerW = bW + BED_CRAFT_SPEC.frameWidthAddM;
+    const bedNorthEdge = bedGroup.position.z - outerW * 0.5;
     const closetSouthEdge = closetGroup.position.z + 0.30;
     const closetToBedMm = Math.round((bedNorthEdge - closetSouthEdge) * 1000);
     reports.push({
-      label: 'Doorloop Kledingkast ↔ Bed',
+      label: 'Doorloop Kledingkast ↔ Bed Craft',
       mm: closetToBedMm,
       ok: closetToBedMm >= 700,
     });
 
-    // 2. Bedroom foot-of-bed walkway to West wall / Desk
-    const bedFootX = bedGroup.position.x - 1.05;
+    // 2. Bedroom foot-of-bed walkway to West wall / Desk (outerL = 2.080 m -> halfL = 1.040 m)
+    const bedFootX = bedGroup.position.x - BED_CRAFT_SPEC.outerLengthM * 0.5;
     const westObstX = deskGroup.visible ? deskGroup.position.x + 0.23 : 4.700;
     const footClearMm = Math.round((bedFootX - westObstX) * 1000);
     reports.push({
-      label: deskGroup.visible ? 'Voeteneind Bed ↔ Bureau' : 'Voeteneind Bed ↔ Westwand',
+      label: deskGroup.visible ? 'Voeteneind Bed Craft ↔ Bureau' : 'Voeteneind Bed Craft ↔ Westwand',
       mm: footClearMm,
       ok: footClearMm >= 650,
     });
@@ -869,6 +1127,41 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     movableItems,
     getFurnitureColliders,
     evaluateClearances,
+    getDefaultTransforms() {
+      return Object.fromEntries(defaultTransforms.entries());
+    },
+    getTransforms() {
+      const out = {};
+      for (const [id, item] of movableItems.entries()) {
+        out[id] = {
+          x: Number(item.group.position.x.toFixed(3)),
+          z: Number(item.group.position.z.toFixed(3)),
+          rotDeg: Number(THREE.MathUtils.radToDeg(item.group.rotation.y).toFixed(1)),
+        };
+      }
+      return out;
+    },
+    setTransforms(transformMap = {}) {
+      for (const [id, item] of movableItems.entries()) {
+        const def = defaultTransforms.get(id);
+        const src = transformMap?.[id] || def;
+        if (!src) continue;
+        if (typeof src.x === 'number' && Number.isFinite(src.x)) item.group.position.x = src.x;
+        if (typeof src.z === 'number' && Number.isFinite(src.z)) item.group.position.z = src.z;
+        if (typeof src.rotDeg === 'number' && Number.isFinite(src.rotDeg)) {
+          item.group.rotation.y = THREE.MathUtils.degToRad(src.rotDeg);
+        }
+      }
+    },
+    resetTransforms() {
+      for (const [id, item] of movableItems.entries()) {
+        const def = defaultTransforms.get(id);
+        if (!def) continue;
+        item.group.position.x = def.x;
+        item.group.position.z = def.z;
+        item.group.rotation.y = THREE.MathUtils.degToRad(def.rotDeg);
+      }
+    },
     toggleClosetOpen() {
       state.closetOpen = !state.closetOpen;
       rebuildCloset();
@@ -877,7 +1170,10 @@ export function buildFurnitureAndClosets(mats, shell = null) {
     },
     updateConfig(patch) {
       Object.assign(state, patch);
-      if ('sofaHex' in patch || 'sofaStyle' in patch) rebuildSofa();
+      if ('rugHex' in patch && state.rugHex) {
+        rugMat.color.set(state.rugHex);
+      }
+      if ('sofaHex' in patch || 'sofaAccentHex' in patch || 'sofaStyle' in patch) rebuildSofa();
       if ('tvInches' in patch) rebuildTvAndConsole();
       if ('showSurroundSpeakers' in patch) surroundGroup.visible = Boolean(state.showSurroundSpeakers);
       if ('showDiningTable' in patch) diningGroup.visible = Boolean(state.showDiningTable);
@@ -894,7 +1190,15 @@ export function buildFurnitureAndClosets(mats, shell = null) {
         rebuildWindowDressing();
       }
       if ('closetHeightCm' in patch || 'closetFinish' in patch || 'closetDoorType' in patch || 'closetOpen' in patch) rebuildCloset();
-      if ('bedWidthCm' in patch) rebuildBed();
+      if (
+        'bedWidthCm' in patch ||
+        'nightstandStyle' in patch ||
+        'duvetHex' in patch ||
+        'bedThrowHex' in patch ||
+        'bedAccentPillowHex' in patch
+      ) {
+        rebuildBed();
+      }
       collectInteractives();
     },
     nudgeItem(itemId, dx, dz, dRotDeg = 0) {

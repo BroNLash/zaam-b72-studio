@@ -1,10 +1,26 @@
 import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
-import { ROOMS } from '../bim/b72_asbuilt_schema.js';
 import { WALL_SWATCHES, TILE_PRESETS, WINDOW_DRESSING_SWATCHES } from '../materials/pbr_library.js';
 import { SOFA_SWATCHES, CLOSET_FINISHES } from '../builders/furniture_and_closets.js';
+import {
+  CONCEPT_SLOTS,
+  createDefaultConcept,
+  normalizeConcept,
+  buildShareUrl,
+  parseSharedFromUrl,
+  loadLocalConcepts,
+  saveLocalConceptSlot,
+} from '../state/concept_share.js';
+import {
+  CURATED_B72_STYLES,
+  assign60_30_10Roles,
+  applyWadaCombinationToConcept,
+  applyCuratedB72Preset,
+  queryWadaCombinations,
+  evaluateArchitectAudit,
+} from '../styling/architect_stylist.js';
 
 /**
- * Sync native <input type="range"> CSS progress fill variable per modern-web-guidance
+ * Sync native <input type="range"> CSS progress fill variable per Modern Web Guidance
  */
 function bindRangeSlider(slider, onInput) {
   const sync = () => {
@@ -23,7 +39,8 @@ function bindRangeSlider(slider, onInput) {
 }
 
 /**
- * Studio HUD, Accessible Tabs, Live Interactive 2D Floorplan Minimap, Concept A/B/C Presets & PNG/GLB Exporters
+ * Studio HUD, Accessible Tabs, Automated Sanzo Wada Interior Architect, Shareable Concept URLs,
+ * Live Interactive 2D Floorplan Minimap, and PNG/GLB Exporters
  */
 export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms, furniture, lighting, controls }) {
   const appState = {
@@ -45,6 +62,25 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     selectedFurnitureId: 'sofa_180',
   };
 
+  let activeConceptSlot = 'A';
+  let currentConceptName = 'Concept A · ZAAM B72';
+  let currentArchitectMeta = null;
+  const savedConcepts = loadLocalConcepts();
+
+  // Automated Interior Architect UI state
+  const archUiState = {
+    scope: 'all',         // 'all' | 'living' | 'bedroom'
+    mode: 'kalkmat',      // 'kalkmat' | 'pure'
+    tintCeilings: true,
+    activeComboId: 243,   // Default highlighted Wada #243 (Bed Craft industrial match)
+    activePresetId: null,
+    permutation: 0,
+    collection: 0,
+    search: '',
+    seedHex: null,
+    undoSnapshot: null,
+  };
+
   // =========================================================================
   // 1. ACCESSIBLE TABLIST WIRING (Selection follows focus + hidden="until-found")
   // =========================================================================
@@ -52,6 +88,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   const panels = Array.from(document.querySelectorAll('[role="tabpanel"]'));
 
   function selectTab(targetTab, focusIt = false) {
+    if (!targetTab) return;
     for (const tab of tabs) {
       const isSel = tab === targetTab;
       tab.setAttribute('aria-selected', isSel ? 'true' : 'false');
@@ -123,7 +160,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   btnDrawer.addEventListener('click', () => toggleDrawer());
 
   // =========================================================================
-  // 3. TAB 1 — WALL PAINT & BACKSPLASH STUDIO
+  // 3. TAB — WALL PAINT & BACKSPLASH STUDIO
   // =========================================================================
   const wallTargetSelect = document.getElementById('wall-target-select');
   const wallSwatchContainer = document.getElementById('wall-swatches');
@@ -167,6 +204,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     Array.from(wallSwatchContainer.children).forEach((el) => {
       el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === hex.toLowerCase());
     });
+    refreshArchitectAudit();
   }
 
   WALL_SWATCHES.forEach((sw, i) => {
@@ -182,9 +220,10 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
 
   customWallColorInput.addEventListener('input', () => applyPaintHex(customWallColorInput.value));
 
-  document.querySelectorAll('[data-sheen]').forEach((btn) => {
+  const sheenBtns = Array.from(document.querySelectorAll('[data-sheen]'));
+  sheenBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-sheen]').forEach((b) => b.classList.remove('is-active'));
+      sheenBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       appState.wallSheen = Number(btn.dataset.sheen);
       applyPaintHex(customWallColorInput.value);
@@ -192,11 +231,12 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 4. TAB 2 — BRUYNZEEL KITCHEN & WINE COOLER STUDIO
+  // 4. TAB — BRUYNZEEL KITCHEN & WINE COOLER STUDIO
   // =========================================================================
-  document.querySelectorAll('[data-kitchen-variant]').forEach((btn) => {
+  const kitchenVariantBtns = Array.from(document.querySelectorAll('[data-kitchen-variant]'));
+  kitchenVariantBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-kitchen-variant]').forEach((b) => b.classList.remove('is-active'));
+      kitchenVariantBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       appState.kitchenVariant = btn.dataset.kitchenVariant;
       kitchen.setKitchenVariant(appState.kitchenVariant);
@@ -211,14 +251,14 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
 
   const ledSlider = document.getElementById('kitchen-led-slider');
   const ledReadout = document.getElementById('kitchen-led-readout');
-  bindRangeSlider(ledSlider, (val) => {
+  const syncLedSlider = bindRangeSlider(ledSlider, (val) => {
     appState.underCabLed = val / 100;
     ledReadout.textContent = `${val}%`;
     kitchen.setUnderCabinetLedIntensity(appState.underCabLed);
   });
 
   // =========================================================================
-  // 5. TAB 3 — CLOSET, WINDOW DRESSING, LAUNDRY UNIT, SOFA, TV & CLEARANCE PLANNER
+  // 5. TAB — FURNITURE, BED CRAFT, CLOSET, WINDOW DRESSING & LAUNDRY UNIT
   // =========================================================================
   const clearanceBox = document.getElementById('clearance-readout');
   function refreshClearances() {
@@ -229,8 +269,8 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
         <span class="${it.ok ? 'badge-ok' : 'badge-warn'}">${it.mm} mm ${it.ok ? '✓' : '⚠ <700'}</span>
       </div>
     `).join('');
+    refreshArchitectAudit(items);
   }
-  refreshClearances();
 
   // Window Dressing (Plisségordijnen & Wave Inbetweens)
   const winTypeBtns = Array.from(document.querySelectorAll('[data-window-type]'));
@@ -304,26 +344,30 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = `swatch-btn${i === 0 ? ' is-selected' : ''}`;
+    btn.dataset.hex = sw.hex;
     btn.innerHTML = `<span class="swatch-chip" style="background:${sw.hex}"></span><span class="swatch-name">${sw.name}</span>`;
     btn.addEventListener('click', () => {
       Array.from(sofaSwatchBox.children).forEach((b) => b.classList.remove('is-selected'));
       btn.classList.add('is-selected');
       furniture.updateConfig({ sofaHex: sw.hex });
+      refreshArchitectAudit();
     });
     sofaSwatchBox.appendChild(btn);
   });
 
-  document.querySelectorAll('[data-sofa-style]').forEach((btn) => {
+  const sofaStyleBtns = Array.from(document.querySelectorAll('[data-sofa-style]'));
+  sofaStyleBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-sofa-style]').forEach((b) => b.classList.remove('is-active'));
+      sofaStyleBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       furniture.updateConfig({ sofaStyle: btn.dataset.sofaStyle });
     });
   });
 
-  document.querySelectorAll('[data-tv-size]').forEach((btn) => {
+  const tvSizeBtns = Array.from(document.querySelectorAll('[data-tv-size]'));
+  tvSizeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-tv-size]').forEach((b) => b.classList.remove('is-active'));
+      tvSizeBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       furniture.updateConfig({ tvInches: Number(btn.dataset.tvSize) });
       refreshClearances();
@@ -338,21 +382,24 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     opt.textContent = cf.name;
     closetFinishSelect.appendChild(opt);
   });
+  closetFinishSelect.value = furniture.state.closetFinish;
   closetFinishSelect.addEventListener('change', () => {
     furniture.updateConfig({ closetFinish: closetFinishSelect.value });
   });
 
-  document.querySelectorAll('[data-closet-height]').forEach((btn) => {
+  const closetHeightBtns = Array.from(document.querySelectorAll('[data-closet-height]'));
+  closetHeightBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-closet-height]').forEach((b) => b.classList.remove('is-active'));
+      closetHeightBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       furniture.updateConfig({ closetHeightCm: Number(btn.dataset.closetHeight) });
     });
   });
 
-  document.querySelectorAll('[data-closet-doors]').forEach((btn) => {
+  const closetDoorBtns = Array.from(document.querySelectorAll('[data-closet-doors]'));
+  closetDoorBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-closet-doors]').forEach((b) => b.classList.remove('is-active'));
+      closetDoorBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       furniture.updateConfig({ closetDoorType: btn.dataset.closetDoors });
     });
@@ -362,13 +409,47 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     furniture.toggleClosetOpen();
   });
 
-  document.querySelectorAll('[data-bed-width]').forEach((btn) => {
+  // B Bright Bed Craft Size (140 / 160 / 180 cm) & Nightstand Craft 2-laden Controls
+  const bedWidthBtns = Array.from(document.querySelectorAll('[data-bed-width]'));
+  bedWidthBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-bed-width]').forEach((b) => b.classList.remove('is-active'));
+      bedWidthBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       furniture.updateConfig({ bedWidthCm: Number(btn.dataset.bedWidth) });
       refreshClearances();
     });
+  });
+
+  const nightstandBtns = Array.from(document.querySelectorAll('[data-nightstand-style]'));
+  nightstandBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      nightstandBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      furniture.updateConfig({ nightstandStyle: btn.dataset.nightstandStyle });
+    });
+  });
+
+  const bedDuvetInput = document.getElementById('bed-duvet-hex');
+  const bedThrowInput = document.getElementById('bed-throw-hex');
+  const bedPillowInput = document.getElementById('bed-pillow-hex');
+  const livingRugInput = document.getElementById('living-rug-hex');
+
+  bedDuvetInput.addEventListener('input', () => {
+    furniture.updateConfig({ duvetHex: bedDuvetInput.value });
+  });
+  bedThrowInput.addEventListener('input', () => {
+    furniture.updateConfig({ bedThrowHex: bedThrowInput.value });
+    refreshArchitectAudit();
+  });
+  bedPillowInput.addEventListener('input', () => {
+    furniture.updateConfig({
+      bedAccentPillowHex: bedPillowInput.value,
+      sofaAccentHex: bedPillowInput.value,
+    });
+    refreshArchitectAudit();
+  });
+  livingRugInput.addEventListener('input', () => {
+    furniture.updateConfig({ rugHex: livingRugInput.value });
   });
 
   // Optional Furniture & Window Dressing Checkboxes
@@ -406,7 +487,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 6. TAB 4 — POST-HANDOVER SHOWER SCREEN & AS-BUILT WET-ROOM SANDBOX
+  // 6. TAB — POST-HANDOVER SHOWER SCREEN & AS-BUILT WET-ROOM SANDBOX
   // =========================================================================
   const showerStyleSelect = document.getElementById('shower-screen-style');
   const showerWidthSelect = document.getElementById('shower-screen-width');
@@ -420,44 +501,52 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
 
   const chkUnlockWet = document.getElementById('chk-unlock-wetroom-sandbox');
   const wetSandboxControls = document.getElementById('wetroom-sandbox-controls');
-  chkUnlockWet.addEventListener('change', () => {
-    appState.sandboxWetroomsUnlocked = chkUnlockWet.checked;
-    wetSandboxControls.hidden = !chkUnlockWet.checked;
-    if (!chkUnlockWet.checked) {
-      // Snap back cleanly to Brendan's exact signed as-built order!
-      mats.applyWetroomTilePreset('heldergrijs');
-      wetrooms.setVanityWoodFinish('nebraska_eiken');
-      wetrooms.setTapAndRadiatorFinish('chrome', 'white');
-      document.getElementById('wet-tile-select').value = 'heldergrijs';
-      document.getElementById('wet-vanity-select').value = 'nebraska_eiken';
-      document.getElementById('wet-tap-select').value = 'chrome';
-    }
-  });
-
   const wetTileSelect = document.getElementById('wet-tile-select');
+  const wetVanitySelect = document.getElementById('wet-vanity-select');
+  const wetTapSelect = document.getElementById('wet-tap-select');
+
   Object.values(TILE_PRESETS).forEach((tp) => {
     const opt = document.createElement('option');
     opt.value = tp.id;
     opt.textContent = tp.name;
     wetTileSelect.appendChild(opt);
   });
+
+  chkUnlockWet.addEventListener('change', () => {
+    appState.sandboxWetroomsUnlocked = chkUnlockWet.checked;
+    wetSandboxControls.hidden = !chkUnlockWet.checked;
+    if (!chkUnlockWet.checked) {
+      appState.wetTilePreset = 'heldergrijs';
+      appState.vanityFinish = 'nebraska_eiken';
+      appState.tapFinish = 'chrome';
+      appState.radiatorFinish = 'white';
+      mats.applyWetroomTilePreset('heldergrijs');
+      wetrooms.setVanityWoodFinish('nebraska_eiken');
+      wetrooms.setTapAndRadiatorFinish('chrome', 'white');
+      wetTileSelect.value = 'heldergrijs';
+      wetVanitySelect.value = 'nebraska_eiken';
+      wetTapSelect.value = 'chrome';
+    }
+  });
+
   wetTileSelect.addEventListener('change', () => {
     appState.wetTilePreset = wetTileSelect.value;
     mats.applyWetroomTilePreset(appState.wetTilePreset);
   });
 
-  document.getElementById('wet-vanity-select').addEventListener('change', (e) => {
+  wetVanitySelect.addEventListener('change', (e) => {
     appState.vanityFinish = e.target.value;
     wetrooms.setVanityWoodFinish(appState.vanityFinish);
   });
 
-  document.getElementById('wet-tap-select').addEventListener('change', (e) => {
+  wetTapSelect.addEventListener('change', (e) => {
     appState.tapFinish = e.target.value;
-    wetrooms.setTapAndRadiatorFinish(appState.tapFinish, appState.tapFinish === 'matte_black' ? 'matte_black' : 'white');
+    appState.radiatorFinish = appState.tapFinish === 'matte_black' ? 'matte_black' : 'white';
+    wetrooms.setTapAndRadiatorFinish(appState.tapFinish, appState.radiatorFinish);
   });
 
   // =========================================================================
-  // 7. TAB 5 — ZAANDAM DAYLIGHT, MOTORIZED SOUTH SCREENS & GRAPHICS
+  // 7. TAB — ZAANDAM DAYLIGHT, MOTORIZED SOUTH SCREENS & GRAPHICS
   // =========================================================================
   const timeSlider = document.getElementById('time-slider');
   const timeReadout = document.getElementById('time-readout');
@@ -483,7 +572,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
 
   const screenSlider = document.getElementById('solar-screen-slider');
   const screenReadout = document.getElementById('solar-screen-readout');
-  bindRangeSlider(screenSlider, (val) => {
+  const syncScreenSlider = bindRangeSlider(screenSlider, (val) => {
     appState.solarScreenPct = val;
     screenReadout.textContent = `${val}%`;
     const frac = val / 100;
@@ -491,15 +580,15 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     lighting.setScreenAttenuation(frac);
   });
 
-  document.querySelectorAll('[data-lights-mode]').forEach((btn) => {
+  const lightsModeBtns = Array.from(document.querySelectorAll('[data-lights-mode]'));
+  lightsModeBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
-      document.querySelectorAll('[data-lights-mode]').forEach((b) => b.classList.remove('is-active'));
+      lightsModeBtns.forEach((b) => b.classList.remove('is-active'));
       btn.classList.add('is-active');
       lighting.setInteriorLightsMode(btn.dataset.lightsMode);
     });
   });
 
-  // Reflect auto-detected quality (software GL starts in 'balanced') instead of the static HTML default
   const initialQuality = lighting.getQuality?.();
   if (initialQuality) {
     document.querySelectorAll('[data-quality]').forEach((b) => b.classList.toggle('is-active', b.dataset.quality === initialQuality));
@@ -520,85 +609,764 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 8. CONCEPT A / B / C PRESET SLOTS + PNG PHOTO + .GLB 3D SCENE EXPORT
+  // 8. CANONICAL CONCEPT v2 SERIALIZE & 100%-COVERAGE RESTORE
   // =========================================================================
-  function serializeConcept() {
+  function serializeConcept({ includeCamera = false, customName = null } = {}) {
     const wallColors = {};
     for (const [zone, mat] of mats.wallMaterials.entries()) {
       wallColors[zone] = mat.userData.hex;
     }
-    return {
-      appState: { ...appState },
+
+    const pose = controls.getPlayerPose();
+    return normalizeConcept({
+      v: 2,
+      name: customName || currentConceptName || `Concept ${activeConceptSlot}`,
+      architectMeta: currentArchitectMeta,
       wallColors,
+      appState: {
+        wallSheen: appState.wallSheen,
+        kitchenVariant: appState.kitchenVariant,
+        backsplashMode: appState.backsplashMode,
+        underCabLed: appState.underCabLed,
+        showerScreenStyle: appState.showerScreenStyle,
+        showerScreenWidth: appState.showerScreenWidth,
+        sandboxWetroomsUnlocked: appState.sandboxWetroomsUnlocked,
+        wetTilePreset: appState.wetTilePreset,
+        vanityFinish: appState.vanityFinish,
+        tapFinish: appState.tapFinish,
+        radiatorFinish: appState.radiatorFinish,
+        laundryLayout: appState.laundryLayout,
+        laundryFinish: appState.laundryFinish,
+        solarScreenPct: appState.solarScreenPct,
+      },
       furnitureState: { ...furniture.state },
+      furnitureTransforms: furniture.getTransforms(),
       timeOfDay: lighting.getTimeOfDay(),
-    };
+      interiorLightsMode: lighting.getInteriorLightsMode?.() || 'auto',
+      openDoors: includeCamera ? Array.from(shell.getOpenDoorSet()) : null,
+      cameraPose: includeCamera
+        ? {
+            x: pose.x,
+            y: pose.y,
+            z: pose.z,
+            yawDeg: pose.yawDeg,
+            pitchDeg: pose.pitchDeg,
+            mode: pose.mode,
+            isCrouching: pose.isCrouching,
+          }
+        : null,
+    });
   }
 
-  function restoreConcept(data) {
-    if (!data) return;
-    if (data.wallColors) {
-      for (const [zone, hex] of Object.entries(data.wallColors)) {
-        mats.setWallColor(zone, hex, data.appState?.wallSheen || 0.86);
-      }
-    }
-    if (data.appState) {
-      Object.assign(appState, data.appState);
-      kitchen.setKitchenVariant(appState.kitchenVariant);
-      kitchen.setBacksplashMode(appState.backsplashMode);
-      wetrooms.setShowerScreen(appState.showerScreenStyle, appState.showerScreenWidth);
-      wetrooms.setLaundryUnit(appState.laundryLayout || 'elevated_side_by_side', appState.laundryFinish || 'white_lion');
-      laundryFinishSelect.value = appState.laundryFinish || 'white_lion';
-      laundryLayoutBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.laundryLayout === (appState.laundryLayout || 'elevated_side_by_side')));
-      shell.setSolarScreenDrop((appState.solarScreenPct || 0) / 100);
-      lighting.setScreenAttenuation((appState.solarScreenPct || 0) / 100);
-    }
-    if (data.furnitureState) {
-      furniture.updateConfig(data.furnitureState);
-      const wt = data.furnitureState.windowDressingType || 'plisse';
-      winTypeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.windowType === wt));
-      const pp = data.furnitureState.plissePosition || 'privacy_tdbu';
-      plissePosBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.plissePos === pp));
-      if (data.furnitureState.windowDressingHex) {
-        winColorInput.value = data.furnitureState.windowDressingHex;
-        Array.from(winSwatchBox.children).forEach((el) => {
-          el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === data.furnitureState.windowDressingHex.toLowerCase());
-        });
-      }
-      const kChk = document.getElementById('chk-plisse-kitchen');
-      if (kChk && 'plisseOnKitchenWindow' in data.furnitureState) kChk.checked = Boolean(data.furnitureState.plisseOnKitchenWindow);
-      const cChk = document.getElementById('chk-curtains-closed');
-      if (cChk && 'curtainClosed' in data.furnitureState) cChk.checked = Boolean(data.furnitureState.curtainClosed);
-      refreshClearances();
+  function restoreConcept(rawConcept, { restoreCamera = false } = {}) {
+    if (!rawConcept) return;
+    const data = normalizeConcept(rawConcept);
+    currentConceptName = data.name || currentConceptName;
+    currentArchitectMeta = data.architectMeta || null;
+
+    // 1. App state & fixed architectural subsystems
+    Object.assign(appState, data.appState);
+    sheenBtns.forEach((b) => b.classList.toggle('is-active', Math.abs(Number(b.dataset.sheen) - appState.wallSheen) < 0.02));
+
+    for (const [zone, hex] of Object.entries(data.wallColors)) {
+      mats.setWallColor(zone, hex, appState.wallSheen);
     }
     syncWallColorUiToZone(appState.wallTarget);
-    if (typeof data.timeOfDay === 'number') {
-      timeSlider.value = String(data.timeOfDay);
-      syncTimeSlider();
-      timeReadout.textContent = formatTime(data.timeOfDay);
-      lighting.setTimeOfDay(data.timeOfDay);
+
+    // Kitchen
+    kitchen.setKitchenVariant(appState.kitchenVariant);
+    kitchenVariantBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.kitchenVariant === appState.kitchenVariant));
+    kitchen.setBacksplashMode(appState.backsplashMode);
+    backsplashSelect.value = appState.backsplashMode;
+    const ledPct = Math.round((appState.underCabLed ?? 1) * 100);
+    ledSlider.value = String(ledPct);
+    syncLedSlider();
+    ledReadout.textContent = `${ledPct}%`;
+    kitchen.setUnderCabinetLedIntensity(appState.underCabLed ?? 1);
+
+    // Wetrooms & Laundry unit
+    showerStyleSelect.value = appState.showerScreenStyle;
+    showerWidthSelect.value = Number(appState.showerScreenWidth).toFixed(2);
+    wetrooms.setShowerScreen(appState.showerScreenStyle, appState.showerScreenWidth);
+
+    chkUnlockWet.checked = Boolean(appState.sandboxWetroomsUnlocked);
+    wetSandboxControls.hidden = !appState.sandboxWetroomsUnlocked;
+    const effTile = appState.sandboxWetroomsUnlocked ? appState.wetTilePreset : 'heldergrijs';
+    const effVanity = appState.sandboxWetroomsUnlocked ? appState.vanityFinish : 'nebraska_eiken';
+    const effTap = appState.sandboxWetroomsUnlocked ? appState.tapFinish : 'chrome';
+    const effRad = appState.sandboxWetroomsUnlocked ? appState.radiatorFinish : 'white';
+    wetTileSelect.value = effTile;
+    wetVanitySelect.value = effVanity;
+    wetTapSelect.value = effTap;
+    mats.applyWetroomTilePreset(effTile);
+    wetrooms.setVanityWoodFinish(effVanity);
+    wetrooms.setTapAndRadiatorFinish(effTap, effRad);
+
+    wetrooms.setLaundryUnit(appState.laundryLayout, appState.laundryFinish);
+    laundryFinishSelect.value = appState.laundryFinish;
+    laundryLayoutBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.laundryLayout === appState.laundryLayout));
+
+    // Solar screens, daylight & interior lights
+    screenSlider.value = String(appState.solarScreenPct || 0);
+    syncScreenSlider();
+    screenReadout.textContent = `${appState.solarScreenPct || 0}%`;
+    shell.setSolarScreenDrop((appState.solarScreenPct || 0) / 100);
+    lighting.setScreenAttenuation((appState.solarScreenPct || 0) / 100);
+
+    timeSlider.value = String(data.timeOfDay);
+    syncTimeSlider();
+    timeReadout.textContent = formatTime(data.timeOfDay);
+    lighting.setTimeOfDay(data.timeOfDay);
+
+    lighting.setInteriorLightsMode(data.interiorLightsMode || 'auto');
+    lightsModeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.lightsMode === (data.interiorLightsMode || 'auto')));
+
+    // 2. Furniture, Bed Craft, textiles & nudged coordinates
+    const fs = data.furnitureState;
+    furniture.updateConfig(fs);
+    furniture.setTransforms(data.furnitureTransforms);
+
+    // Sync all Furniture & Bed Craft UI controls
+    winTypeBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.windowType === fs.windowDressingType));
+    plissePosBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.plissePos === fs.plissePosition));
+    winColorInput.value = fs.windowDressingHex;
+    Array.from(winSwatchBox.children).forEach((el) => {
+      el.classList.toggle('is-selected', el.dataset.hex.toLowerCase() === fs.windowDressingHex.toLowerCase());
+    });
+
+    Array.from(sofaSwatchBox.children).forEach((el) => {
+      el.classList.toggle('is-selected', (el.dataset.hex || '').toLowerCase() === fs.sofaHex.toLowerCase());
+    });
+    sofaStyleBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.sofaStyle === fs.sofaStyle));
+    tvSizeBtns.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.tvSize) === Number(fs.tvInches)));
+
+    closetFinishSelect.value = fs.closetFinish;
+    closetHeightBtns.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.closetHeight) === Number(fs.closetHeightCm)));
+    closetDoorBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.closetDoors === fs.closetDoorType));
+
+    bedWidthBtns.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.bedWidth) === Number(fs.bedWidthCm)));
+    nightstandBtns.forEach((b) => b.classList.toggle('is-active', b.dataset.nightstandStyle === fs.nightstandStyle));
+    bedDuvetInput.value = fs.duvetHex;
+    bedThrowInput.value = fs.bedThrowHex;
+    bedPillowInput.value = fs.bedAccentPillowHex;
+    livingRugInput.value = fs.rugHex;
+
+    const setChk = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.checked = Boolean(val);
+    };
+    setChk('chk-dining-table', fs.showDiningTable);
+    setChk('chk-surround-spk', fs.showSurroundSpeakers);
+    setChk('chk-bedroom-desk', fs.showBedroomDesk);
+    setChk('chk-plisse-kitchen', fs.plisseOnKitchenWindow);
+    setChk('chk-curtains-closed', fs.curtainClosed);
+
+    // 3. Optional camera pose & open doors from shared URL
+    if (restoreCamera) {
+      if (Array.isArray(data.openDoors)) {
+        const openSet = new Set(data.openDoors);
+        for (const [doorId, entry] of shell.animatedDoors.entries()) {
+          entry.isOpen = openSet.has(doorId);
+          entry.targetAngle = entry.isOpen ? entry.openAngle : 0;
+          entry.currentAngle = entry.targetAngle;
+          entry.pivot.rotation.y = entry.currentAngle;
+        }
+      }
+      if (data.cameraPose) {
+        const cp = data.cameraPose;
+        if (cp.mode === 'dollhouse') {
+          controls.setViewMode('dollhouse');
+        } else {
+          controls.setViewMode('fps');
+          controls.player.isCrouching = Boolean(cp.isCrouching);
+          controls.setCameraPose(cp.x, cp.y, cp.z, cp.yawDeg, cp.pitchDeg);
+        }
+      }
     }
+
+    if (data.architectMeta?.comboId) {
+      archUiState.activeComboId = data.architectMeta.comboId;
+      archUiState.activePresetId = data.architectMeta.presetId || null;
+      highlightSelectedArchitectCards();
+    }
+
+    refreshClearances();
+    drawMinimap();
   }
 
-  document.querySelectorAll('[data-concept-slot]').forEach((btn) => {
-    const slot = btn.dataset.conceptSlot;
-    btn.addEventListener('click', (e) => {
-      const key = `zaam_b72_concept_${slot}`;
-      if (e.shiftKey) {
-        localStorage.setItem(key, JSON.stringify(serializeConcept()));
-        showToast(`Concept ${slot} opgeslagen!`);
-      } else {
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          restoreConcept(JSON.parse(raw));
-          showToast(`Concept ${slot} geladen`);
-        } else {
-          localStorage.setItem(key, JSON.stringify(serializeConcept()));
-          showToast(`Huidig ontwerp opgeslagen onder Concept ${slot} (Shift+klik om te overschrijven)`);
-        }
+  // =========================================================================
+  // 9. AUTOMATED INTERIOR DESIGN ARCHITECT (SANZO WADA 159 COLORS / 348 COMBOS)
+  // =========================================================================
+  const auditScoreBadge = document.getElementById('architect-score-badge');
+  const auditListEl = document.getElementById('architect-audit-list');
+  const archScopeSelect = document.getElementById('arch-scope-select');
+  const archModeBtns = Array.from(document.querySelectorAll('[data-arch-mode]'));
+  const chkArchCeilings = document.getElementById('chk-arch-ceilings');
+  const btnArchPermute = document.getElementById('btn-arch-permute');
+  const btnArchUndo = document.getElementById('btn-arch-undo');
+  const curatedListEl = document.getElementById('curated-styles-list');
+  const wadaCollBtns = Array.from(document.querySelectorAll('[data-wada-coll]'));
+  const wadaSearchInput = document.getElementById('wada-search-input');
+  const wadaMatchCountEl = document.getElementById('wada-match-count');
+  const wadaCombosListEl = document.getElementById('wada-combos-list');
+  const btnSeedWall = document.getElementById('btn-wada-seed-wall');
+  const btnSeedSofa = document.getElementById('btn-wada-seed-sofa');
+  const btnSeedClear = document.getElementById('btn-wada-seed-clear');
+
+  function refreshArchitectAudit(precomputedClearances = null) {
+    if (!auditListEl || !auditScoreBadge) return;
+    const clearances = precomputedClearances || furniture.evaluateClearances();
+    const wallColors = {};
+    for (const [zone, mat] of mats.wallMaterials.entries()) {
+      wallColors[zone] = mat.userData.hex;
+    }
+    const audit = evaluateArchitectAudit(
+      { wallColors, appState, furnitureState: furniture.state },
+      clearances
+    );
+
+    auditScoreBadge.textContent = `Score: ${audit.overallScore}/100`;
+    auditScoreBadge.className = audit.overallScore >= 85 ? 'badge-ok' : audit.overallScore >= 70 ? 'badge-tip' : 'badge-warn';
+
+    const nodes = audit.metrics.map((m) => {
+      const row = document.createElement('div');
+      row.className = 'audit-item';
+      const symbol = m.status === 'ok' ? '✓' : m.status === 'tip' ? '✦' : '⚠';
+      const badgeCls = m.status === 'ok' ? 'badge-ok' : m.status === 'tip' ? 'badge-tip' : 'badge-warn';
+      const head = document.createElement('div');
+      head.className = 'audit-item-head';
+      const titleSpan = document.createElement('span');
+      titleSpan.textContent = m.title;
+      const statusSpan = document.createElement('span');
+      statusSpan.className = badgeCls;
+      statusSpan.textContent = `${symbol} ${m.status === 'ok' ? 'Optimaal' : m.status === 'tip' ? 'Advies' : 'Let op'}`;
+      head.append(titleSpan, statusSpan);
+
+      const detail = document.createElement('div');
+      detail.className = 'audit-item-detail';
+      detail.textContent = m.detail;
+      row.append(head, detail);
+      return row;
+    });
+    auditListEl.replaceChildren(...nodes);
+  }
+
+  function buildProportionBar(comboId, permutation = 0) {
+    const roles = assign60_30_10Roles(comboId, permutation);
+    const bar = document.createElement('div');
+    bar.className = 'proportion-bar';
+    const segs = roles.combo.size >= 4
+      ? [
+          [roles.primary60.hex, '58%', `60% Basis: ${roles.primary60.name}`],
+          [roles.secondary30.hex, '26%', `30% Accentwand/Stof: ${roles.secondary30.name}`],
+          [roles.accent10A.hex, '8%', `10% Accent A: ${roles.accent10A.name}`],
+          [roles.accent10B.hex, '8%', `10% Accent B: ${roles.accent10B.name}`],
+        ]
+      : [
+          [roles.primary60.hex, '60%', `60% Basis: ${roles.primary60.name}`],
+          [roles.secondary30.hex, '30%', `30% Accentwand/Stof: ${roles.secondary30.name}`],
+          [roles.accent10A.hex, '10%', `10% Textielaccent: ${roles.accent10A.name}`],
+        ];
+    for (const [hex, widthPct, tip] of segs) {
+      const s = document.createElement('span');
+      s.className = 'proportion-seg';
+      s.style.width = widthPct;
+      s.style.background = hex;
+      s.title = `${tip} (${hex})`;
+      bar.appendChild(s);
+    }
+    return bar;
+  }
+
+  function recordUndoSnapshot() {
+    archUiState.undoSnapshot = serializeConcept({ includeCamera: false });
+    btnArchUndo.disabled = false;
+  }
+
+  function highlightSelectedArchitectCards() {
+    Array.from(curatedListEl.children).forEach((card) => {
+      card.classList.toggle('is-selected', card.dataset.presetId === archUiState.activePresetId);
+    });
+    Array.from(wadaCombosListEl.children).forEach((card) => {
+      card.classList.toggle('is-selected', Number(card.dataset.comboId) === archUiState.activeComboId && !archUiState.activePresetId);
+    });
+  }
+
+  function applyArchitectCombo(comboId, preset = null, keepPermutation = false) {
+    recordUndoSnapshot();
+    archUiState.activeComboId = Number(comboId);
+    archUiState.activePresetId = preset ? preset.id : null;
+    if (!keepPermutation) {
+      archUiState.permutation = preset ? preset.permutation : 0;
+    }
+
+    const base = serializeConcept({ includeCamera: false });
+    const res = preset && !keepPermutation
+      ? applyCuratedB72Preset(base, preset.id, {
+          mode: archUiState.mode,
+          scope: archUiState.scope,
+          tintCeilings: archUiState.tintCeilings,
+        })
+      : applyWadaCombinationToConcept(base, archUiState.activeComboId, {
+          scope: archUiState.scope,
+          mode: archUiState.mode,
+          permutation: archUiState.permutation,
+          tintCeilings: archUiState.tintCeilings,
+          presetMeta: preset,
+        });
+
+    restoreConcept(res.concept, { restoreCamera: false });
+    highlightSelectedArchitectCards();
+    showToast(` Toegepast: ${res.concept.name} (${archUiState.mode === 'kalkmat' ? 'Architectuur Kalkmat' : 'Puur Sanzo Wada'})`);
+  }
+
+  function renderCuratedPresets() {
+    const cards = CURATED_B72_STYLES.map((preset) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'style-card';
+      btn.dataset.presetId = preset.id;
+
+      const top = document.createElement('div');
+      top.className = 'style-card-top';
+      const title = document.createElement('span');
+      title.className = 'style-card-title';
+      title.textContent = preset.title;
+      const tag = document.createElement('span');
+      tag.className = 'section-hint';
+      tag.textContent = `#${preset.comboId}`;
+      top.append(title, tag);
+
+      const bar = buildProportionBar(preset.comboId, preset.permutation);
+      const sub = document.createElement('div');
+      sub.className = 'style-card-sub';
+      sub.textContent = preset.rationale;
+
+      btn.append(top, bar, sub);
+      btn.addEventListener('click', () => applyArchitectCombo(preset.comboId, preset, false));
+      return btn;
+    });
+    curatedListEl.replaceChildren(...cards);
+  }
+
+  function renderWadaCombinationsList() {
+    const res = queryWadaCombinations({
+      collection: archUiState.collection,
+      search: archUiState.search,
+      seedHex: archUiState.seedHex,
+      limit: 42,
+    });
+    wadaMatchCountEl.textContent = `${res.totalMatching} combo's`;
+
+    const cards = res.items.map((item) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'wada-combo-card';
+      btn.dataset.comboId = String(item.id);
+
+      const top = document.createElement('div');
+      top.className = 'style-card-top';
+      const title = document.createElement('span');
+      title.className = 'style-card-title';
+      title.textContent = `Sanzo Wada #${item.id}`;
+      const scoreSpan = document.createElement('span');
+      scoreSpan.className = 'badge-ok';
+      scoreSpan.textContent = `${item.score}% B72 match`;
+      top.append(title, scoreSpan);
+
+      const bar = buildProportionBar(item.id, 0);
+      const names = document.createElement('div');
+      names.className = 'style-card-sub';
+      const reasonSuffix = item.reasons.length ? ` — ${item.reasons[0].trim()}` : '';
+      names.textContent = `${item.swatches.map((s) => `${s.name} (C${s.collection})`).join(' · ')}${reasonSuffix}`;
+
+      btn.append(top, bar, names);
+      btn.addEventListener('click', () => applyArchitectCombo(item.id, null, false));
+      return btn;
+    });
+
+    if (cards.length === 0) {
+      const empty = document.createElement('div');
+      empty.className = 'micro-spec';
+      empty.textContent = 'Geen Sanzo Wada combinatie gevonden voor deze zoekterm.';
+      wadaCombosListEl.replaceChildren(empty);
+    } else {
+      wadaCombosListEl.replaceChildren(...cards);
+    }
+    highlightSelectedArchitectCards();
+  }
+
+  archScopeSelect.addEventListener('change', () => {
+    archUiState.scope = archScopeSelect.value;
+  });
+
+  archModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      archModeBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      archUiState.mode = btn.dataset.archMode;
+      const activePreset = CURATED_B72_STYLES.find((p) => p.id === archUiState.activePresetId) || null;
+      if (currentArchitectMeta?.comboId) {
+        applyArchitectCombo(currentArchitectMeta.comboId, activePreset, true);
       }
     });
   });
+
+  chkArchCeilings.addEventListener('change', () => {
+    archUiState.tintCeilings = chkArchCeilings.checked;
+  });
+
+  btnArchPermute.addEventListener('click', () => {
+    archUiState.permutation = (archUiState.permutation + 1) % 4;
+    const activePreset = CURATED_B72_STYLES.find((p) => p.id === archUiState.activePresetId) || null;
+    applyArchitectCombo(archUiState.activeComboId, activePreset, true);
+  });
+
+  btnArchUndo.addEventListener('click', () => {
+    if (!archUiState.undoSnapshot) return;
+    restoreConcept(archUiState.undoSnapshot, { restoreCamera: false });
+    archUiState.undoSnapshot = null;
+    btnArchUndo.disabled = true;
+    showToast('Vorige interieurstijl hersteld');
+  });
+
+  wadaCollBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      wadaCollBtns.forEach((b) => b.classList.remove('is-active'));
+      btn.classList.add('is-active');
+      archUiState.collection = Number(btn.dataset.wadaColl);
+      renderWadaCombinationsList();
+    });
+  });
+
+  wadaSearchInput.addEventListener('input', () => {
+    archUiState.search = wadaSearchInput.value;
+    renderWadaCombinationsList();
+  });
+
+  const setWadaSeed = (hex, label) => {
+    archUiState.seedHex = hex;
+    btnSeedClear.hidden = !hex;
+    renderWadaCombinationsList();
+    if (hex) showToast(`Sanzo Wada gesorteerd op harmonie met ${label} (${hex})`);
+  };
+
+  btnSeedWall.addEventListener('click', () => {
+    btnSeedWall.classList.add('is-active');
+    btnSeedSofa.classList.remove('is-active');
+    setWadaSeed(customWallColorInput.value, 'huidige muurkleur');
+  });
+  btnSeedSofa.addEventListener('click', () => {
+    btnSeedSofa.classList.add('is-active');
+    btnSeedWall.classList.remove('is-active');
+    setWadaSeed(furniture.state.sofaHex, 'bankkleur');
+  });
+  btnSeedClear.addEventListener('click', () => {
+    btnSeedWall.classList.remove('is-active');
+    btnSeedSofa.classList.remove('is-active');
+    setWadaSeed(null, '');
+  });
+
+  renderCuratedPresets();
+  renderWadaCombinationsList();
+  refreshClearances();
+
+  // =========================================================================
+  // 10. CONCEPT A / B / C SLOTS + ACCESSIBLE SHARE DIALOG & URL HYDRATION
+  // =========================================================================
+  const conceptSlotBtns = Array.from(document.querySelectorAll('[data-concept-slot]'));
+  const btnSaveConcept = document.getElementById('btn-save-concept');
+  const shareDialog = document.getElementById('share-dialog');
+  const shareNameInput = document.getElementById('share-concept-name');
+  const shareSlotTag = document.getElementById('share-active-slot-tag');
+  const shareUrlOutput = document.getElementById('share-url-output');
+  const shareUrlLenEl = document.getElementById('share-url-length');
+  const btnCopyShareUrl = document.getElementById('btn-copy-share-url');
+  const copyLiveStatus = document.getElementById('copy-live-status');
+  const chkShareCamera = document.getElementById('chk-share-camera');
+  const shareModeRadios = Array.from(document.querySelectorAll('input[name="share-mode"]'));
+  const btnNativeShare = document.getElementById('btn-native-share');
+  const btnDownloadJson = document.getElementById('btn-download-concept-json');
+  const btnImportJson = document.getElementById('btn-import-concept-json');
+  const inputImportJson = document.getElementById('input-import-concept-json');
+  const btnResetDefault = document.getElementById('btn-reset-default-concept');
+
+  const sharedBanner = document.getElementById('shared-concept-banner');
+  const sharedTitleEl = document.getElementById('shared-concept-title');
+  const sharedBundleSwitcher = document.getElementById('shared-bundle-switcher');
+  const btnSaveSharedLocal = document.getElementById('btn-save-shared-local');
+  const btnDismissShared = document.getElementById('btn-dismiss-shared-banner');
+
+  function refreshConceptSlotUi() {
+    for (const btn of conceptSlotBtns) {
+      const slot = btn.dataset.conceptSlot;
+      const saved = savedConcepts[slot];
+      btn.classList.toggle('is-active', slot === activeConceptSlot);
+      const dot = btn.querySelector('.slot-dot');
+      if (dot) dot.classList.toggle('is-saved', Boolean(saved));
+      btn.title = saved
+        ? `Concept ${slot}: "${saved.name}" — Klik om te laden (of kies Opslaan om bij te werken)`
+        : `Concept ${slot} (leeg) — Klik om huidig ontwerp hier op te slaan`;
+    }
+  }
+  refreshConceptSlotUi();
+
+  function saveToSlot(slot, customName = null) {
+    activeConceptSlot = slot;
+    const nameToUse = customName || (currentConceptName && !currentConceptName.startsWith('Concept ')
+      ? currentConceptName
+      : `Concept ${slot} · ZAAM B72`);
+    const snap = serializeConcept({ includeCamera: true, customName: nameToUse });
+    const stored = saveLocalConceptSlot(slot, snap);
+    savedConcepts[slot] = stored;
+    currentConceptName = stored.name;
+    refreshConceptSlotUi();
+    return stored;
+  }
+
+  conceptSlotBtns.forEach((btn) => {
+    const slot = btn.dataset.conceptSlot;
+    btn.addEventListener('click', (e) => {
+      activeConceptSlot = slot;
+      if (e.shiftKey || !savedConcepts[slot]) {
+        const stored = saveToSlot(slot);
+        showToast(`Opgeslagen onder Concept ${slot}: "${stored.name}"`);
+      } else {
+        restoreConcept(savedConcepts[slot], { restoreCamera: false });
+        refreshConceptSlotUi();
+        showToast(`Geladen: Concept ${slot} ("${savedConcepts[slot].name}")`);
+      }
+    });
+  });
+
+  btnSaveConcept.addEventListener('click', () => {
+    const stored = saveToSlot(activeConceptSlot);
+    showToast(`Concept ${activeConceptSlot} bijgewerkt ("${stored.name}")`);
+  });
+
+  // Share Dialog wiring (Modern Web Guidance native <dialog> + showModal() + copy-button live status)
+  if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
+    btnNativeShare.hidden = false;
+  }
+
+  // Fallback backdrop click dismissal where HTMLDialogElement.closedBy is not yet implemented
+  if (typeof shareDialog.closedBy === 'undefined') {
+    shareDialog.addEventListener('click', (e) => {
+      if (e.target === shareDialog) shareDialog.close();
+    });
+  }
+  document.getElementById('btn-close-share-dialog').addEventListener('click', () => shareDialog.close());
+
+  function getSelectedShareMode() {
+    const checked = shareModeRadios.find((r) => r.checked);
+    return checked ? checked.value : 'single';
+  }
+
+  async function regenerateShareLink() {
+    const includeCamera = chkShareCamera.checked;
+    const typedName = shareNameInput.value.trim() || `Concept ${activeConceptSlot} · ZAAM B72`;
+    currentConceptName = typedName;
+    const activeSnap = serializeConcept({ includeCamera, customName: typedName });
+
+    let mode = getSelectedShareMode();
+    const slotsForBundle = {
+      ...savedConcepts,
+      [activeConceptSlot]: activeSnap,
+    };
+
+    const res = await buildShareUrl(window.location.href, {
+      mode,
+      concept: activeSnap,
+      slotsMap: slotsForBundle,
+      activeSlot: activeConceptSlot,
+      includeCamera,
+    });
+    shareUrlOutput.value = res.url;
+    shareUrlLenEl.textContent = `${res.url.length} tekens`;
+    return { url: res.url, concept: activeSnap };
+  }
+
+  async function openShareDialog() {
+    if (controls.fpControls?.isLocked) {
+      controls.fpControls.unlock();
+    }
+    shareSlotTag.textContent = `Actief: Concept ${activeConceptSlot}`;
+    shareNameInput.value = currentConceptName || savedConcepts[activeConceptSlot]?.name || `Brendan's B72 · Concept ${activeConceptSlot}`;
+    copyLiveStatus.classList.remove('is-visible');
+    copyLiveStatus.textContent = '';
+    await regenerateShareLink();
+    if (!shareDialog.open) {
+      shareDialog.showModal();
+    }
+  }
+
+  document.getElementById('btn-open-share-top').addEventListener('click', openShareDialog);
+  document.getElementById('btn-open-share-footer').addEventListener('click', openShareDialog);
+  shareNameInput.addEventListener('input', () => { regenerateShareLink(); });
+  chkShareCamera.addEventListener('change', () => { regenerateShareLink(); });
+  shareModeRadios.forEach((r) => r.addEventListener('change', () => { regenerateShareLink(); }));
+
+  let copyStatusTimer = null;
+  function announceCopyStatus(message) {
+    copyLiveStatus.textContent = message;
+    copyLiveStatus.classList.add('is-visible');
+    if (copyStatusTimer) clearTimeout(copyStatusTimer);
+    copyStatusTimer = setTimeout(() => {
+      copyLiveStatus.classList.remove('is-visible');
+    }, 2200);
+  }
+
+  async function copyTextSafe(text) {
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        return true;
+      } catch (_) {
+        // Fall through to selection copy fallback
+      }
+    }
+    try {
+      shareUrlOutput.focus();
+      shareUrlOutput.select();
+      return document.execCommand('copy');
+    } catch (_) {
+      return false;
+    }
+  }
+
+  btnCopyShareUrl.addEventListener('click', async () => {
+    const { url, concept } = await regenerateShareLink();
+    // Auto-save current concept in active local slot & sync browser address bar so bookmarking/refreshing matches too!
+    savedConcepts[activeConceptSlot] = saveLocalConceptSlot(activeConceptSlot, concept);
+    refreshConceptSlotUi();
+    try {
+      window.history.replaceState(null, '', url);
+    } catch (_) {}
+
+    const ok = await copyTextSafe(url);
+    announceCopyStatus(ok ? 'Link gekopieerd!' : 'Selecteer & kopieer URL');
+  });
+
+  btnNativeShare.addEventListener('click', async () => {
+    const { url, concept } = await regenerateShareLink();
+    savedConcepts[activeConceptSlot] = saveLocalConceptSlot(activeConceptSlot, concept);
+    refreshConceptSlotUi();
+    try {
+      await navigator.share({
+        title: `ZAAM De Werf B72 — ${concept.name}`,
+        text: `Bekijk mijn 3D interieurconcept "${concept.name}" voor appartement B72:`,
+        url,
+      });
+    } catch (_) {}
+  });
+
+  btnDownloadJson.addEventListener('click', () => {
+    const snap = serializeConcept({
+      includeCamera: true,
+      customName: shareNameInput.value.trim() || currentConceptName,
+    });
+    const blob = new Blob([JSON.stringify(snap, null, 2)], { type: 'application/json' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    const safeSlug = snap.name.replace(/[^a-z0-9_-]+/gi, '_').slice(0, 40);
+    a.download = `ZAAM_B72_${safeSlug}.json`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 4000);
+    showToast('Concept .JSON bestand gedownload');
+  });
+
+  btnImportJson.addEventListener('click', () => inputImportJson.click());
+  inputImportJson.addEventListener('change', async () => {
+    const file = inputImportJson.files?.[0];
+    if (!file) return;
+    try {
+      const txt = await file.text();
+      const parsed = JSON.parse(txt);
+      restoreConcept(parsed, { restoreCamera: true });
+      shareNameInput.value = currentConceptName;
+      await regenerateShareLink();
+      showToast(`Geïmporteerd: "${currentConceptName}"`);
+    } catch (_) {
+      showToast('Kon .JSON bestand niet lezen');
+    }
+    inputImportJson.value = '';
+  });
+
+  btnResetDefault.addEventListener('click', async () => {
+    const def = createDefaultConcept('Standaard B72 (As-Built)');
+    restoreConcept(def, { restoreCamera: false });
+    furniture.resetTransforms();
+    refreshClearances();
+    try {
+      const cleanUrl = new URL(window.location.href);
+      cleanUrl.searchParams.delete('c');
+      cleanUrl.searchParams.delete('bundle');
+      window.history.replaceState(null, '', cleanUrl.toString());
+    } catch (_) {}
+    if (shareDialog.open) await regenerateShareLink();
+    showToast('B72 teruggezet naar standaard as-built instellingen');
+  });
+
+  // Hydrate shared concept automatically when a friend opens ?c=... or ?bundle=...
+  let activeSharedPayload = null;
+  async function hydrateFromIncomingUrl() {
+    const parsed = await parseSharedFromUrl(window.location.href);
+    if (!parsed) return;
+    if (parsed.type === 'error') {
+      showToast('Gedeelde concept-link kon niet worden gelezen — standaard B72 geladen', 4200);
+      return;
+    }
+
+    activeSharedPayload = parsed;
+    restoreConcept(parsed.concept, { restoreCamera: true });
+    sharedTitleEl.textContent = parsed.concept.name;
+    sharedBanner.hidden = false;
+
+    if (parsed.type === 'bundle' && parsed.slots) {
+      const slotKeys = CONCEPT_SLOTS.filter((s) => Boolean(parsed.slots[s]));
+      if (slotKeys.length > 1) {
+        sharedBundleSwitcher.hidden = false;
+        const btns = slotKeys.map((slotKey) => {
+          const b = document.createElement('button');
+          b.type = 'button';
+          b.className = `pill-btn${slotKey === parsed.activeSlot ? ' is-active' : ''}`;
+          b.textContent = `${slotKey}: ${parsed.slots[slotKey].name.slice(0, 18)}`;
+          b.addEventListener('click', () => {
+            Array.from(sharedBundleSwitcher.children).forEach((el) => el.classList.remove('is-active'));
+            b.classList.add('is-active');
+            parsed.activeSlot = slotKey;
+            restoreConcept(parsed.slots[slotKey], { restoreCamera: true });
+            sharedTitleEl.textContent = parsed.slots[slotKey].name;
+          });
+          return b;
+        });
+        sharedBundleSwitcher.replaceChildren(...btns);
+      }
+    }
+    showToast(`Gedeeld concept geladen: "${parsed.concept.name}"`, 3600);
+  }
+
+  btnSaveSharedLocal.addEventListener('click', () => {
+    if (activeSharedPayload?.type === 'bundle' && activeSharedPayload.slots) {
+      for (const s of CONCEPT_SLOTS) {
+        if (activeSharedPayload.slots[s]) {
+          savedConcepts[s] = saveLocalConceptSlot(s, activeSharedPayload.slots[s]);
+        }
+      }
+      refreshConceptSlotUi();
+      showToast('Alle gedeelde concepten opgeslagen in jouw Concept A/B/C slots!');
+    } else {
+      const stored = saveToSlot(activeConceptSlot, currentConceptName);
+      showToast(`Opgeslagen in jouw studio onder Concept ${activeConceptSlot} ("${stored.name}")`);
+    }
+  });
+
+  btnDismissShared.addEventListener('click', () => {
+    sharedBanner.hidden = true;
+  });
+
+  hydrateFromIncomingUrl();
 
   // High-res PNG Capture
   document.getElementById('btn-export-png').addEventListener('click', () => {
@@ -636,13 +1404,12 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   });
 
   // =========================================================================
-  // 9. LIVE INTERACTIVE 2D B72 FLOORPLAN MINIMAP (with Player FOV Cone!)
+  // 11. LIVE INTERACTIVE 2D B72 FLOORPLAN MINIMAP (with Player FOV Cone!)
   // =========================================================================
   const mapCanvas = document.getElementById('minimap-canvas');
   const mapCtx = mapCanvas.getContext('2d');
   const coordsEl = document.getElementById('minimap-coords');
 
-  // Map transform: world X in [-0.4 .. 8.0] (8.4 m), world Z in [-3.1 .. 7.0] (10.1 m) -> 180 x 170 px
   const mapToPx = (wx, wz) => ({
     x: 12 + ((wx + 0.3) / 8.2) * 156,
     y: 8 + ((wz + 3.0) / 10.0) * 154,
@@ -703,7 +1470,6 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     drawRect(0.0, 1.50, 2.466, 2.454, 'rgba(42, 44, 48, 0.85)', 'rgba(212,175,114,0.6)');
     // Techniekruimte Laundry & Storage Wall Unit
     drawRect(6.90, -0.93, 7.58, 0.39, 'rgba(240, 238, 232, 0.42)', 'rgba(212,175,114,0.65)');
-    // 4 Barstool footprints (when wine-cooler variant is active)
     if (appState.kitchenVariant === 'winecooler') {
       mapCtx.fillStyle = 'rgba(212, 175, 114, 0.72)';
       for (const [sx, sz] of [[1.56, 1.535], [2.06, 1.535], [1.56, 2.419], [2.06, 2.419]]) {
@@ -713,7 +1479,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
         mapCtx.fill();
       }
     }
-    // Furniture footprints
+    // Furniture footprints (incl. exact 149 x 208 cm Bed Craft)
     for (const item of furniture.movableItems.values()) {
       if (!item.group.visible) continue;
       const p = item.group.position;
@@ -738,7 +1504,6 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     const pose = controls.getPlayerPose();
     coordsEl.textContent = `${pose.x.toFixed(1)}, ${pose.z.toFixed(1)}m`;
     const pp = mapToPx(pose.x, pose.z);
-    // Camera looks along -Z in local space; yaw around Y gives world dir (-sin(yaw), -cos(yaw))
     const dirAngle = Math.atan2(-Math.cos(pose.yaw), -Math.sin(pose.yaw));
 
     mapCtx.fillStyle = 'rgba(212, 175, 114, 0.28)';
@@ -755,7 +1520,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
   }
 
   // =========================================================================
-  // 10. HOVER BANNER, TOASTS & CALLBACK HOOKS
+  // 12. HOVER BANNER, TOASTS & CALLBACK HOOKS
   // =========================================================================
   const hoverEl = document.getElementById('hover-banner');
   let toastTimer = null;
@@ -780,6 +1545,27 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     toggleDrawer,
     showToast,
     highlightActiveRoom,
+    serializeConcept,
+    restoreConcept,
+    openShareDialog,
+    applyArchitectPreset(presetId) {
+      const preset = CURATED_B72_STYLES.find((p) => p.id === presetId);
+      if (preset) applyArchitectCombo(preset.comboId, preset, false);
+    },
+    applyWadaCombo(comboId) {
+      applyArchitectCombo(comboId, null, false);
+    },
+    async getShareUrl(opts = {}) {
+      const snap = serializeConcept({ includeCamera: Boolean(opts.includeCamera), customName: opts.name || currentConceptName });
+      const res = await buildShareUrl(window.location.href, {
+        mode: opts.mode || 'single',
+        concept: snap,
+        slotsMap: { ...savedConcepts, [activeConceptSlot]: snap },
+        activeSlot: activeConceptSlot,
+        includeCamera: Boolean(opts.includeCamera),
+      });
+      return res.url;
+    },
     onHoverLabel(label) {
       if (toastTimer) return;
       if (label) {
@@ -836,7 +1622,7 @@ export function setupStudioHUD({ scene, renderer, mats, shell, kitchen, wetrooms
     onSelectFurnitureItem(itemId) {
       furnTargetSelect.value = itemId;
       appState.selectedFurnitureId = itemId;
-      showToast(`Geselecteerd meubel: ${itemId} (verplaatsbaar onder tab Meubels, Kast & Raam)`);
+      showToast(`Geselecteerd meubel: ${itemId} (verplaatsbaar onder tab Meubels & Bed)`);
     },
   };
 }

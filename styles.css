@@ -606,6 +606,363 @@ input[type="range"]::-moz-range-thumb {
   color: var(--text-secondary);
 }
 
+.pill-btn-accent {
+  background: rgba(212, 175, 114, 0.22);
+  border-color: rgba(212, 175, 114, 0.62);
+  color: var(--brand-accent-strong);
+}
+
+.pill-btn-accent:hover {
+  background: rgba(212, 175, 114, 0.34);
+  color: #fff8eb;
+}
+
+.pill-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+/* Concept Slot Saved Indicator Dot */
+.slot-dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-left: 4px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.22);
+  vertical-align: middle;
+}
+
+.slot-dot.is-saved {
+  background: var(--status-ok);
+  box-shadow: 0 0 6px rgba(103, 184, 132, 0.65);
+}
+
+/* Shared Concept Non-Destructive Comparison Bar */
+.shared-banner {
+  position: fixed;
+  top: 64px;
+  left: 12px;
+  z-index: 19;
+  max-width: min(640px, calc(100vw - 390px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  padding: 8px 12px;
+  background: var(--surface-glass);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(212, 175, 114, 0.45);
+  border-radius: var(--radius-md);
+}
+
+.shared-banner[hidden] {
+  display: none;
+}
+
+.shared-banner-main {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 12px;
+}
+
+.shared-badge {
+  font-size: 10px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(212, 175, 114, 0.22);
+  color: var(--brand-accent-strong);
+}
+
+.shared-bundle-pills,
+.shared-banner-actions {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.shared-bundle-pills[hidden] {
+  display: none;
+}
+
+/* Bed Craft Micro Spec & 2x2 Textile Color Grid */
+.micro-spec {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.mini-color-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.mini-color-grid .color-row {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mini-color-grid .color-row input[type="color"] {
+  height: 28px;
+}
+
+.text-input {
+  width: 100%;
+  padding: 7px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-elevated);
+  color: var(--text-primary);
+  font-size: 12px;
+}
+
+.text-input:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 1px;
+}
+
+/* Architect Audit Scorecard */
+.audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(0, 0, 0, 0.26);
+  border: 1px solid var(--border-hairline);
+}
+
+.audit-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  font-size: 11px;
+}
+
+.audit-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+}
+
+.audit-item-detail {
+  color: var(--text-secondary);
+  font-size: 10.5px;
+  line-height: 1.32;
+}
+
+.badge-tip {
+  color: var(--brand-accent-strong);
+  font-weight: 600;
+}
+
+/* Curated B72 Presets & Sanzo Wada 60-30-10 Combination Cards */
+.style-card-list,
+.wada-combo-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.wada-combo-list {
+  max-height: 290px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.style-card,
+.wada-combo-card {
+  appearance: none;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 8px 9px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: var(--surface-subtle);
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.style-card:hover,
+.wada-combo-card:hover {
+  border-color: rgba(212, 175, 114, 0.55);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.style-card.is-selected,
+.wada-combo-card.is-selected {
+  border-color: var(--brand-accent);
+  background: rgba(212, 175, 114, 0.14);
+}
+
+.style-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.style-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.style-card-sub {
+  font-size: 10.5px;
+  color: var(--text-secondary);
+  line-height: 1.32;
+}
+
+.proportion-bar {
+  display: flex;
+  width: 100%;
+  height: 14px;
+  border-radius: 4px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+
+.proportion-seg {
+  height: 100%;
+}
+
+.wada-coll-strip .pill-btn {
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+/* Native Modal <dialog> + Accessible Copy Live Status (Modern Web Guidance) */
+html:has(dialog[open]) {
+  overflow: hidden;
+}
+
+.share-dialog {
+  padding: 0;
+  border: 1px solid rgba(212, 175, 114, 0.42);
+  border-radius: var(--radius-lg);
+  background: rgba(22, 24, 27, 0.96);
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  color: var(--text-primary);
+  width: min(490px, calc(100vw - 28px));
+  max-height: calc(100vh - 36px);
+  overscroll-behavior: contain;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62);
+}
+
+.share-dialog::backdrop {
+  background: rgba(8, 10, 12, 0.62);
+  backdrop-filter: blur(4px);
+}
+
+.share-dialog-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.share-dialog-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.share-dialog-title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.share-dialog-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.share-fieldset {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hairline);
+  background: rgba(255, 255, 255, 0.03);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.radio-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.share-url-row {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+.share-url-input {
+  flex: 1 1 auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+}
+
+.copy-action-wrap {
+  position: relative;
+  flex: none;
+}
+
+.copy-status-pill {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  right: 0;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: #1f2d24;
+  border: 1px solid rgba(103, 184, 132, 0.65);
+  color: var(--status-ok);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(3px);
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.copy-status-pill.is-visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.share-dialog-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border-hairline);
+}
+
 @media (max-width: 720px) {
   .minimap-card {
     display: none;
@@ -613,5 +970,8 @@ input[type="range"]::-moz-range-thumb {
   .studio-drawer {
     top: auto;
     height: 54vh;
+  }
+  .shared-banner {
+    max-width: calc(100vw - 24px);
   }
 }

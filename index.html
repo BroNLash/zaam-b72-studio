@@ -41,11 +41,25 @@
     </nav>
 
     <div class="toolbar-actions">
+      <button type="button" class="pill-btn pill-btn-accent" id="btn-open-share-top" title="Sla op en deel een directe link naar jouw B72 concept">Deel Concept</button>
       <button type="button" class="pill-btn" id="btn-view-mode" title="Wissel tussen 1e Persoon en Bovenaanzicht (O)">Bovenaanzicht [O]</button>
       <button type="button" class="pill-btn" id="btn-tool-measure" title="3D Laser Meetlint in millimeters (M)">Meetlint [M]</button>
       <button type="button" class="pill-btn is-active" id="btn-toggle-drawer" aria-expanded="true" title="Open/sluit Interieurstudio (Tab)">Studio [Tab]</button>
     </div>
   </header>
+
+  <!-- Shared Concept Session Bar (shown when opening a ?c= or ?bundle= link from a friend) -->
+  <section id="shared-concept-banner" class="shared-banner" aria-label="Gedeeld interieurconcept" hidden>
+    <div class="shared-banner-main">
+      <span class="shared-badge">Gedeeld Concept</span>
+      <strong id="shared-concept-title">B72 Ontwerp</strong>
+    </div>
+    <div id="shared-bundle-switcher" class="shared-bundle-pills" hidden></div>
+    <div class="shared-banner-actions">
+      <button type="button" class="pill-btn pill-btn-accent" id="btn-save-shared-local" title="Bewaar dit gedeelde concept onder jouw eigen Concept A/B/C">Bewaar in studio</button>
+      <button type="button" class="pill-btn" id="btn-dismiss-shared-banner" aria-label="Sluit melding">✕</button>
+    </div>
+  </section>
 
   <!-- Bottom-Left Live Interactive B72 Floorplan Minimap -->
   <aside class="minimap-card" aria-label="Plattegrond Minimap B72">
@@ -65,14 +79,85 @@
   <!-- Collapsible Right-Side Interior Design Studio Drawer -->
   <aside id="studio-drawer" class="studio-drawer" aria-label="Interieurstudio Configurator">
     <div class="tablist-scroller" role="tablist" aria-label="Interieurstudio categorieën">
-      <button type="button" role="tab" id="tab-walls" aria-selected="true" tabindex="0">Wanden &amp; Plafond</button>
+      <button type="button" role="tab" id="tab-architect" aria-selected="false" tabindex="-1">Architect</button>
+      <button type="button" role="tab" id="tab-walls" aria-selected="true" tabindex="0">Wanden</button>
       <button type="button" role="tab" id="tab-kitchen" aria-selected="false" tabindex="-1">Keuken</button>
-      <button type="button" role="tab" id="tab-furniture" aria-selected="false" tabindex="-1">Meubels, Kast &amp; Raam</button>
+      <button type="button" role="tab" id="tab-furniture" aria-selected="false" tabindex="-1">Meubels &amp; Bed</button>
       <button type="button" role="tab" id="tab-wetrooms" aria-selected="false" tabindex="-1">Bad &amp; Toilet</button>
-      <button type="button" role="tab" id="tab-lighting" aria-selected="false" tabindex="-1">Licht &amp; Screens</button>
+      <button type="button" role="tab" id="tab-lighting" aria-selected="false" tabindex="-1">Licht</button>
     </div>
 
     <div class="tabpanels-viewport">
+      <!-- PANEL 0: AUTOMATED INTERIOR DESIGN ARCHITECT (SANZO WADA 159 COLORS / 348 COMBINATIONS) -->
+      <div role="tabpanel" id="panel-architect" aria-labelledby="tab-architect" hidden="until-found">
+        <div class="panel-inner">
+          <div class="asbuilt-note">
+            <strong>AI Interieurarchitect · Sanzo Wada:</strong> Combineert alle <strong>159 kleuren &amp; 348 combinaties</strong> uit <em>A Dictionary of Color Combinations</em> met B72's vaste materialen (<em>Legian</em> vloer, <em>Kristalgrijs</em> keuken, <em>Bed Craft</em> wild eiken), Zaanse zonligging (158° ZZO / 248° WZW) en de 60–30–10 regel.
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Live Architectuur-audit</span>
+              <span id="architect-score-badge" class="badge-ok">Score: --/100</span>
+            </div>
+            <div id="architect-audit-list" class="audit-list"></div>
+          </div>
+
+          <div class="section-block">
+            <label class="section-label" for="arch-scope-select">
+              <span>Toe te passen ruimte &amp; wand-vertaling</span>
+            </label>
+            <select id="arch-scope-select" class="select-input">
+              <option value="all">Heel Appartement (met CONNECTION G4 zichtlijn-flow)</option>
+              <option value="living">Alleen Woonkamer &amp; Keuken</option>
+              <option value="bedroom">Alleen Slaapkamer (rond B Bright Bed Craft)</option>
+            </select>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-arch-mode="kalkmat" title="Dempt grote 60% wandvlakken in OKLab tegen oververzadiging; houdt 10% textiel vol van kleur">Architectuur Kalkmat</button>
+              <button type="button" class="pill-btn" data-arch-mode="pure" title="Gebruikt de ongedempte originele Sanzo Wada drukkleuren rechtstreeks">Puur Sanzo Wada</button>
+            </div>
+            <label for="chk-arch-ceilings">
+              <input type="checkbox" id="chk-arch-ceilings" checked />
+              <span>Plafonds subtiel meenemen (14% OKLab enveloppe-tint)</span>
+            </label>
+            <div class="seg-row">
+              <button type="button" class="pill-btn" id="btn-arch-permute" title="Roteer welke kleur uit de actieve Wada-combinatie de 60% wand, 30% accentwand/bank en 10% kussens leidt">↻ Wissel 60 / 30 / 10 Rol</button>
+              <button type="button" class="pill-btn" id="btn-arch-undo" disabled>↶ Vorige stijl</button>
+            </div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Gecureerde B72 Architect-stijlen</span>
+              <span class="section-hint">6× Sanzo Wada</span>
+            </div>
+            <div id="curated-styles-list" class="style-card-list"></div>
+          </div>
+
+          <div class="section-block">
+            <div class="section-label">
+              <span>Sanzo Wada Woordenboek</span>
+              <span id="wada-match-count" class="section-hint">348 combo's</span>
+            </div>
+            <div class="seg-row wada-coll-strip" role="group" aria-label="Swatch Collectie 1 tot 6">
+              <button type="button" class="pill-btn is-active" data-wada-coll="0">Alle</button>
+              <button type="button" class="pill-btn" data-wada-coll="1" title="Swatch Collection 1">C1</button>
+              <button type="button" class="pill-btn" data-wada-coll="2" title="Swatch Collection 2">C2</button>
+              <button type="button" class="pill-btn" data-wada-coll="3" title="Swatch Collection 3">C3</button>
+              <button type="button" class="pill-btn" data-wada-coll="4" title="Swatch Collection 4">C4</button>
+              <button type="button" class="pill-btn" data-wada-coll="5" title="Swatch Collection 5">C5</button>
+              <button type="button" class="pill-btn" data-wada-coll="6" title="Swatch Collection 6">C6</button>
+            </div>
+            <input type="search" id="wada-search-input" class="text-input" placeholder="Zoek kleurnaam, #combo (bijv. 243) of HEX..." aria-label="Zoek in Sanzo Wada kleurenwoordenboek" />
+            <div class="seg-row">
+              <button type="button" class="pill-btn" id="btn-wada-seed-wall">Anker: Huidige muurkleur</button>
+              <button type="button" class="pill-btn" id="btn-wada-seed-sofa">Anker: Bankkleur</button>
+              <button type="button" class="pill-btn" id="btn-wada-seed-clear" hidden>✕ Wis anker</button>
+            </div>
+            <div id="wada-combos-list" class="wada-combo-list"></div>
+          </div>
+        </div>
+      </div>
       <!-- PANEL 1: WALL & CEILING PAINT -->
       <div role="tabpanel" id="panel-walls" aria-labelledby="tab-walls">
         <div class="panel-inner">
@@ -238,10 +323,41 @@
           </div>
 
           <div class="section-block">
-            <div class="section-label"><span>Tweepersoonsbed (tussen 220 cm WCD's)</span></div>
+            <div class="section-label">
+              <span>B Bright Bed Craft (Wild Eiken + Zwart Staal)</span>
+              <span class="section-hint">Art. 1064887</span>
+            </div>
+            <div class="micro-spec">
+              Buitenmaat 149 × 208 cm · Instap 48 cm · Hoofdbord 97 cm (tussen 220 cm WCD's)
+            </div>
             <div class="seg-row">
-              <button type="button" class="pill-btn is-active" data-bed-width="160">160 × 200 cm</button>
-              <button type="button" class="pill-btn" data-bed-width="180">180 × 200 cm</button>
+              <button type="button" class="pill-btn is-active" data-bed-width="140">140 × 200 (Gekozen)</button>
+              <button type="button" class="pill-btn" data-bed-width="160">160 × 200</button>
+              <button type="button" class="pill-btn" data-bed-width="180">180 × 200</button>
+            </div>
+            <div class="section-label"><span>Bijpassende Nachtkastjes (op 220 cm WCD's)</span></div>
+            <div class="seg-row">
+              <button type="button" class="pill-btn is-active" data-nightstand-style="craft_2laden">2× Craft 2-laden (40×48×43)</button>
+              <button type="button" class="pill-btn" data-nightstand-style="floating_oak">Zwevend Eiken</button>
+              <button type="button" class="pill-btn" data-nightstand-style="none">Geen</button>
+            </div>
+            <div class="mini-color-grid">
+              <div class="color-row">
+                <label class="section-label" for="bed-duvet-hex"><span>Dekbed Linnen</span></label>
+                <input type="color" id="bed-duvet-hex" value="#BDB6AA" />
+              </div>
+              <div class="color-row">
+                <label class="section-label" for="bed-throw-hex"><span>Bedplaid</span></label>
+                <input type="color" id="bed-throw-hex" value="#474543" />
+              </div>
+              <div class="color-row">
+                <label class="section-label" for="bed-pillow-hex"><span>Sierkussens</span></label>
+                <input type="color" id="bed-pillow-hex" value="#8C9385" />
+              </div>
+              <div class="color-row">
+                <label class="section-label" for="living-rug-hex"><span>Vloerkleed</span></label>
+                <input type="color" id="living-rug-hex" value="#E4DFD5" />
+              </div>
             </div>
           </div>
 
@@ -272,7 +388,7 @@
               <option value="sofa_180">Bank (180 cm)</option>
               <option value="coffee_table">Salontafel Ø84 cm</option>
               <option value="dining_table">Ronde Eettafel Ø95 cm</option>
-              <option value="bedroom_bed">Bed + Nachtkastjes</option>
+              <option value="bedroom_bed">Bed Craft + Nachtkastjes</option>
               <option value="bedroom_closet">Kledingkast</option>
               <option value="bedroom_desk">Slaapkamer Bureau</option>
             </select>
@@ -405,16 +521,77 @@
 
     <footer class="drawer-footer">
       <div class="seg-row" style="width:100%">
-        <button type="button" class="pill-btn" data-concept-slot="A" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept A</button>
-        <button type="button" class="pill-btn" data-concept-slot="B" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept B</button>
-        <button type="button" class="pill-btn" data-concept-slot="C" title="Klik om te laden/opslaan (Shift+klik om te overschrijven)">Concept C</button>
+        <button type="button" class="pill-btn is-active" data-concept-slot="A" title="Klik om Concept A te kiezen of te laden">Concept A <span class="slot-dot" aria-hidden="true"></span></button>
+        <button type="button" class="pill-btn" data-concept-slot="B" title="Klik om Concept B te kiezen of te laden">Concept B <span class="slot-dot" aria-hidden="true"></span></button>
+        <button type="button" class="pill-btn" data-concept-slot="C" title="Klik om Concept C te kiezen of te laden">Concept C <span class="slot-dot" aria-hidden="true"></span></button>
       </div>
       <div class="seg-row" style="width:100%">
-        <button type="button" class="pill-btn" id="btn-export-png">Foto (.PNG)</button>
-        <button type="button" class="pill-btn" id="btn-export-glb">3D Export (.GLB)</button>
+        <button type="button" class="pill-btn" id="btn-save-concept" title="Sla het huidige ontwerp op in het geselecteerde slot (A/B/C)">Opslaan</button>
+        <button type="button" class="pill-btn pill-btn-accent" id="btn-open-share-footer" title="Genereer een deelbare link voor vrienden">Deel Link</button>
+        <button type="button" class="pill-btn" id="btn-export-png" title="Download 3D screenshot als PNG">Foto</button>
+        <button type="button" class="pill-btn" id="btn-export-glb" title="Exporteer volledig 3D-model als .GLB">.GLB</button>
       </div>
     </footer>
   </aside>
+
+  <!-- Accessible Native Modal Share & Concept Backup Dialog (Modern Web Guidance dialog + copy-button pattern) -->
+  <dialog id="share-dialog" class="share-dialog" closedby="any" aria-labelledby="share-dialog-title">
+    <div class="share-dialog-card">
+      <div class="share-dialog-header">
+        <div>
+          <h2 id="share-dialog-title" class="share-dialog-title">Concept Opslaan &amp; Delen</h2>
+          <p class="share-dialog-sub">Stuur een vriend één link waarmee jouw exacte B72 interieur direct in 3D opent.</p>
+        </div>
+        <button type="button" class="pill-btn" id="btn-close-share-dialog" aria-label="Sluit deelvenster">✕</button>
+      </div>
+
+      <div class="section-block">
+        <label class="section-label" for="share-concept-name">
+          <span>Naam van dit concept</span>
+          <span id="share-active-slot-tag" class="section-hint">Slot A</span>
+        </label>
+        <input type="text" id="share-concept-name" class="text-input" maxlength="64" placeholder="Bijv. Brendan's B72 — Warm Industrieel Craft" />
+      </div>
+
+      <fieldset class="share-fieldset">
+        <legend class="section-label">Wat wil je meesturen in de link?</legend>
+        <label class="radio-row" for="share-mode-single">
+          <input type="radio" id="share-mode-single" name="share-mode" value="single" checked />
+          <span>Alleen het huidige concept in beeld</span>
+        </label>
+        <label class="radio-row" for="share-mode-bundle">
+          <input type="radio" id="share-mode-bundle" name="share-mode" value="bundle" />
+          <span>Alle opgeslagen concepten (A / B / C vergelijkingsbalk voor vrienden)</span>
+        </label>
+        <label class="radio-row" for="chk-share-camera">
+          <input type="checkbox" id="chk-share-camera" checked />
+          <span>Start op mijn huidige kamer, kijkhoek &amp; geopende deuren</span>
+        </label>
+      </fieldset>
+
+      <div class="section-block">
+        <div class="section-label">
+          <span>Deelbare B72 Studio Link</span>
+          <span id="share-url-length" class="section-hint">-- tekens</span>
+        </div>
+        <div class="share-url-row">
+          <input type="text" id="share-url-output" class="text-input share-url-input" readonly aria-label="Deelbare URL naar dit B72 concept" />
+          <div class="copy-action-wrap">
+            <button type="button" class="pill-btn pill-btn-accent copy-btn" id="btn-copy-share-url">Kopieer link</button>
+            <span id="copy-live-status" class="copy-status-pill" role="status" aria-live="polite"></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="share-dialog-actions">
+        <button type="button" class="pill-btn" id="btn-native-share" hidden>Deel via systeem…</button>
+        <button type="button" class="pill-btn" id="btn-download-concept-json">Download .JSON</button>
+        <button type="button" class="pill-btn" id="btn-import-concept-json">Importeer .JSON</button>
+        <input type="file" id="input-import-concept-json" accept="application/json,.json" hidden />
+        <button type="button" class="pill-btn" id="btn-reset-default-concept" title="Zet wanden, meubels en posities terug naar het as-built startpunt">Herstel B72 Standaard</button>
+      </div>
+    </div>
+  </dialog>
 
   <script type="module" src="./src/main.js"></script>
 </body>

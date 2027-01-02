@@ -410,6 +410,7 @@ export function buildAsBuiltWetRooms(mats) {
     switch (finishId) {
       case 'kristalgrijs': return mats.bruynzeelKristalgrijs;
       case 'natural_oak': return mats.naturalOak;
+      case 'craft_eiken': return mats.craftWildOak;
       case 'nebraska_eiken': return mats.nebraskaEiken;
       case 'smoked_walnut': return mats.smokedWalnut;
       default: return mats.doorWhiteLion;
